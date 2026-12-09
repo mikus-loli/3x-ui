@@ -1,3 +1,12 @@
+> **Fork 说明（`custom/spike`）**
+>
+> 本仓库（[mikus-loli/3x-ui](https://github.com/mikus-loli/3x-ui)）是
+> [MHSanaei/3x-ui](https://github.com/MHSanaei/3x-ui) 的下游定制分支，基于上游
+> **v3.12.0**，面向自用部署：控制台默认简体中文、隐藏控制台/登录页赞助位（UI 精简），
+> 其余功能与上游一致。上游版权、文档与 [GPL-3.0 许可证](LICENSE) 保持不变。
+>
+> 本地构建、部署与回滚、同步上游、已知限制见 [docs/FORK.md](docs/FORK.md)。
+
 [English](/README.md) | [فارسی](/README.fa_IR.md) | [العربية](/README.ar_EG.md) | [中文](/README.zh_CN.md) | [Español](/README.es_ES.md) | [Русский](/README.ru_RU.md) | [Türkçe](/README.tr_TR.md)
 
 <p align="center">

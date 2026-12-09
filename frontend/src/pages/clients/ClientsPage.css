@@ -314,6 +314,15 @@
   padding: 4px 0 8px;
 }
 
+.card-pagination:empty {
+  display: none;
+}
+
+.client-cards-shell {
+  display: flex;
+  flex-direction: column;
+}
+
 .card-pagination .ant-pagination-options-size-changer,
 .card-pagination .ant-pagination-options-size-changer .ant-select-selector {
   min-width: 88px;
@@ -379,3 +388,5 @@
 .column-picker-check {
   pointer-events: none;
 }
+
+

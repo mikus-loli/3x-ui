@@ -1762,7 +1762,7 @@ export default function ClientsPage() {
                         />
                       ) : (
                         <Spin aria-live="off" spinning={transitioning}>
-                          <div className="client-cards">
+                          <div className="client-cards-shell">
                             {filteredClients.length > 0 && (
                               <div className="card-bulk-bar">
                                 <Checkbox

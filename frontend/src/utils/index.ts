@@ -986,11 +986,12 @@ export class LanguageManager {
       if (LanguageManager.isSupportLanguage(lang)) {
         CookieManager.setCookie(cookieName, lang, 365);
       } else {
-        CookieManager.setCookie(cookieName, 'en-US', 365);
+        // 下游分支：首次访问默认简体中文，而非英文。
+        CookieManager.setCookie(cookieName, 'zh-CN', 365);
         window.location.reload();
       }
     } else {
-      CookieManager.setCookie(cookieName, 'en-US', 365);
+      CookieManager.setCookie(cookieName, 'zh-CN', 365);
       window.location.reload();
     }
 

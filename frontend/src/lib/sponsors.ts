@@ -12,6 +12,8 @@ export function pickLocale(map: Record<string, string> | undefined, lang: string
 }
 
 export function sponsorsForSlot(sponsors: Sponsor[], slot: SponsorSlot): Sponsor[] {
+  // 下游分支（custom/spike）：控制台不展示赞助位，赞助页（page 槽位）保留。
+  if (slot !== 'page') return [];
   return sponsors.filter((s) => s.slots.includes(slot));
 }
 

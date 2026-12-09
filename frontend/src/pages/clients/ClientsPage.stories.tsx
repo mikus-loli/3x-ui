@@ -233,14 +233,14 @@ const WORST_CASE_CLIENTS = [
   },
 ];
 
-function mockWorstCaseClientsApi(pinned: boolean) {
+function mockWorstCaseClientsApi(collapsed: boolean) {
   const originalFetch = window.fetch;
   const originalFilters = localStorage.getItem('clientsFilterState');
-  const originalPinned = localStorage.getItem('sidebar-pinned');
+  const originalCollapsed = localStorage.getItem('sidebar-collapsed');
   const originalHidden = localStorage.getItem('clientsHiddenColumns');
   localStorage.removeItem('clientsFilterState');
   localStorage.removeItem('clientsHiddenColumns');
-  localStorage.setItem('sidebar-pinned', pinned ? 'true' : 'false');
+  localStorage.setItem('sidebar-collapsed', collapsed ? 'true' : 'false');
 
   window.fetch = (input, init) => {
     const url = new URL(input instanceof Request ? input.url : input, location.href);
@@ -279,8 +279,8 @@ function mockWorstCaseClientsApi(pinned: boolean) {
     window.fetch = originalFetch;
     if (originalFilters === null) localStorage.removeItem('clientsFilterState');
     else localStorage.setItem('clientsFilterState', originalFilters);
-    if (originalPinned === null) localStorage.removeItem('sidebar-pinned');
-    else localStorage.setItem('sidebar-pinned', originalPinned);
+    if (originalCollapsed === null) localStorage.removeItem('sidebar-collapsed');
+    else localStorage.setItem('sidebar-collapsed', originalCollapsed);
     if (originalHidden === null) localStorage.removeItem('clientsHiddenColumns');
     else localStorage.setItem('clientsHiddenColumns', originalHidden);
   };
@@ -343,7 +343,7 @@ export const DesktopLayoutFit: Story = {
     await canvas.findByText(WORST_CASE_CLIENTS[0]!.email);
     await expect(canvas.getByText('+3')).toBeVisible();
 
-    // 1920px with pinned 220px sidebar fits all columns including Duration.
+    // 1920px with the expanded 232px sidebar fits all columns including Duration.
     await assertTableFitsWithoutOverflow(canvasElement);
 
     // Narrow desktop retains horizontal scrolling instead of crushing columns.

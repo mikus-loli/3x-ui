@@ -1,7 +1,7 @@
-import { Fragment } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Modal, Tag, Tooltip } from 'antd';
+import { Button, Dropdown, Modal, Tag, Tooltip } from 'antd';
+import type { MenuProps } from 'antd';
 import {
   ApiOutlined,
   ArrowUpOutlined,
@@ -11,6 +11,7 @@ import {
   CloudServerOutlined,
   ControlOutlined,
   FileTextOutlined,
+  MoreOutlined,
   PlayCircleOutlined,
   PoweroffOutlined,
   ReloadOutlined,
@@ -88,83 +89,91 @@ export default function OverviewActionBar({
   const size = isMobile ? ('small' as const) : ('middle' as const);
   const isStopped = status.xray.state === 'stop';
 
-  const actionGroups: BarAction[][] = [
-    [
-      {
-        key: 'restart',
-        icon: isStopped ? <PlayCircleOutlined aria-hidden /> : <ReloadOutlined aria-hidden />,
-        text: t(isStopped ? 'pages.index.startXray' : 'pages.index.restartXray'),
-        onClick: onRestartXray,
-        primary: true,
-      },
-      {
-        key: 'stop',
-        icon: <PoweroffOutlined aria-hidden />,
-        text: t('pages.index.stopXray'),
-        danger: true,
-        disabled: isStopped,
-        hint: isStopped ? t('pages.index.stopXrayDisabledHint') : undefined,
-        onClick: () =>
-          modal.confirm({
-            title: t('pages.index.stopXrayConfirmTitle'),
-            content: t('pages.index.stopXrayConfirmContent'),
-            okText: t('pages.index.stopXrayConfirmOk'),
-            okType: 'danger',
-            cancelText: t('cancel'),
-            focusable: { autoFocusButton: 'cancel' },
-            onOk: onStopXray,
-          }),
-      },
-    ],
-    [
-      {
-        key: 'logs',
-        icon: <BarsOutlined aria-hidden />,
-        text: t('pages.index.logs'),
-        onClick: onOpenLogs,
-      },
-      ...(accessLogEnable
-        ? [
-            {
-              key: 'accessLogs',
-              icon: <FileTextOutlined aria-hidden />,
-              text: t('pages.index.accessLogs'),
-              onClick: onOpenXrayLogs,
-            },
-          ]
-        : []),
-      ...(status.amneziawg.configured
-        ? [
-            {
-              key: 'amneziawgLogs',
-              icon: <ApiOutlined aria-hidden />,
-              text: t('pages.index.amneziawgLogs'),
-              onClick: onOpenAmneziaWGLogs,
-            },
-          ]
-        : []),
-      {
-        key: 'config',
-        icon: <ControlOutlined aria-hidden />,
-        text: t('pages.index.config'),
-        onClick: onOpenConfig,
-      },
-      {
-        key: 'backup',
-        icon: <CloudServerOutlined aria-hidden />,
-        text: t('pages.index.backupTitle'),
-        onClick: onOpenBackup,
-      },
-    ],
-    [
-      {
-        key: 'history',
-        icon: <AreaChartOutlined aria-hidden />,
-        text: t('pages.index.systemHistoryTitle'),
-        onClick: onOpenSystemHistory,
-      },
-    ],
+  const primaryAction: BarAction = {
+    key: 'restart',
+    icon: isStopped ? <PlayCircleOutlined aria-hidden /> : <ReloadOutlined aria-hidden />,
+    text: t(isStopped ? 'pages.index.startXray' : 'pages.index.restartXray'),
+    onClick: onRestartXray,
+    primary: true,
+  };
+
+  const secondaryActions: BarAction[] = [
+    {
+      key: 'stop',
+      icon: <PoweroffOutlined aria-hidden />,
+      text: t('pages.index.stopXray'),
+      danger: true,
+      disabled: isStopped,
+      hint: isStopped ? t('pages.index.stopXrayDisabledHint') : undefined,
+      onClick: () =>
+        modal.confirm({
+          title: t('pages.index.stopXrayConfirmTitle'),
+          content: t('pages.index.stopXrayConfirmContent'),
+          okText: t('pages.index.stopXrayConfirmOk'),
+          okType: 'danger',
+          cancelText: t('cancel'),
+          focusable: { autoFocusButton: 'cancel' },
+          onOk: onStopXray,
+        }),
+    },
+    {
+      key: 'logs',
+      icon: <BarsOutlined aria-hidden />,
+      text: t('pages.index.logs'),
+      onClick: onOpenLogs,
+    },
+    ...(accessLogEnable
+      ? [
+          {
+            key: 'accessLogs',
+            icon: <FileTextOutlined aria-hidden />,
+            text: t('pages.index.accessLogs'),
+            onClick: onOpenXrayLogs,
+          },
+        ]
+      : []),
+    ...(status.amneziawg.configured
+      ? [
+          {
+            key: 'amneziawgLogs',
+            icon: <ApiOutlined aria-hidden />,
+            text: t('pages.index.amneziawgLogs'),
+            onClick: onOpenAmneziaWGLogs,
+          },
+        ]
+      : []),
+    {
+      key: 'config',
+      icon: <ControlOutlined aria-hidden />,
+      text: t('pages.index.config'),
+      onClick: onOpenConfig,
+    },
+    {
+      key: 'backup',
+      icon: <CloudServerOutlined aria-hidden />,
+      text: t('pages.index.backupTitle'),
+      onClick: onOpenBackup,
+    },
+    {
+      key: 'history',
+      icon: <AreaChartOutlined aria-hidden />,
+      text: t('pages.index.systemHistoryTitle'),
+      onClick: onOpenSystemHistory,
+    },
   ];
+
+  const secondaryMenu: MenuProps = {
+    items: secondaryActions.map((action) => ({
+      key: action.key,
+      icon: action.icon,
+      label: action.text,
+      danger: action.danger,
+      disabled: action.disabled,
+    })),
+    onClick: ({ key }) => {
+      secondaryActions.find((action) => action.key === key)?.onClick();
+    },
+  };
 
   const statePill = (
     <span className="ov-state" data-state={status.xray.state}>
@@ -218,28 +227,28 @@ export default function OverviewActionBar({
       )}
 
       <div className="ov-bar-actions">
-        {actionGroups.map((group, groupIndex) => (
-          <Fragment key={group[0].key}>
-            {groupIndex > 0 && <span className="ov-bar-sep" />}
-            {group.map((action) => (
-              <Tooltip key={action.key} title={action.hint}>
-                <Button
-                  type={action.primary ? undefined : 'text'}
-                  color={action.primary ? 'primary' : undefined}
-                  variant={action.primary ? 'outlined' : undefined}
-                  size={size}
-                  danger={action.danger}
-                  disabled={action.disabled}
-                  icon={action.icon}
-                  aria-label={action.text}
-                  onClick={action.onClick}
-                >
-                  {isMobile ? undefined : action.text}
-                </Button>
-              </Tooltip>
-            ))}
-          </Fragment>
-        ))}
+        <Tooltip title={primaryAction.hint}>
+          <Button
+            type="primary"
+            size={size}
+            icon={primaryAction.icon}
+            aria-label={primaryAction.text}
+            onClick={primaryAction.onClick}
+          >
+            {isMobile ? undefined : primaryAction.text}
+          </Button>
+        </Tooltip>
+        <Dropdown menu={secondaryMenu} trigger={['click']} placement="bottomRight">
+          <Button
+            type="text"
+            size={size}
+            icon={<MoreOutlined aria-hidden />}
+            aria-label={t('pages.settings.actions')}
+          >
+            {isMobile ? undefined : t('pages.settings.actions')}
+          </Button>
+        </Dropdown>
+        <span className="ov-bar-sep" />
         <div className="ov-bar-range">
           <Button
             type="text"

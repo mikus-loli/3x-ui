@@ -22,13 +22,13 @@ describe('readyI18n page language', () => {
     expect(document.documentElement.lang).toBe(locale);
   });
 
-  it('falls back to en-US when the cookie names an unknown locale', async () => {
+  it('falls back to zh-CN when the cookie names an unknown locale', async () => {
     vi.resetModules();
     document.cookie = 'lang=xx-XX; path=/';
     const { readyI18n } = await import('@/i18n/react');
 
     await readyI18n('panel');
 
-    expect(document.documentElement.lang).toBe('en-US');
+    expect(document.documentElement.lang).toBe('zh-CN');
   });
 });

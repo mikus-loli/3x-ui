@@ -22,8 +22,8 @@
 .groups-page.is-dark,
 .api-docs-page.is-dark,
 .sponsors-page.is-dark {
-  --bg-page: #1a1b1f;
-  --bg-card: #23252b;
+  --bg-page: #0b1220;
+  --bg-card: #151e2e;
 }
 
 .index-page.is-dark.is-ultra,
@@ -35,8 +35,8 @@
 .groups-page.is-dark.is-ultra,
 .api-docs-page.is-dark.is-ultra,
 .sponsors-page.is-dark.is-ultra {
-  --bg-page: #000;
-  --bg-card: #101013;
+  --bg-page: #05070d;
+  --bg-card: #0d1320;
 }
 
 .index-page .ant-layout,
@@ -81,7 +81,7 @@
 }
 
 @media (max-width: 768px) {
-  /* Leave top clearance for the fixed mobile .drawer-handle (top: 12px, height: 40px). */
+  /* Leave top clearance for the fixed .shell-header (52px) on mobile. */
   .clients-page .content-area,
   .inbounds-page .content-area,
   .nodes-page .content-area,
@@ -208,13 +208,13 @@ body.dark .ant-dropdown-menu-item-divider {
 }
 
 .hosts-page.is-dark {
-  --bg-page: #1a1b1f;
-  --bg-card: #23252b;
+  --bg-page: #0b1220;
+  --bg-card: #151e2e;
 }
 
 .hosts-page.is-dark.is-ultra {
-  --bg-page: #000;
-  --bg-card: #101013;
+  --bg-page: #05070d;
+  --bg-card: #0d1320;
 }
 
 .hosts-page .ant-layout,

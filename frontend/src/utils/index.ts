@@ -948,60 +948,12 @@ export class LanguageManager {
 
   static getLanguage(scope: LanguageScope = 'panel'): string {
     const cookieName = languageCookieNames[scope];
-    let lang = CookieManager.getCookie(cookieName);
-    if (lang) return lang;
+    const stored = CookieManager.getCookie(cookieName);
+    if (stored && LanguageManager.isSupportLanguage(stored)) return stored;
 
-    // 下游分支：控制面前端首次访问默认简体中文（不跟随浏览器语言）。
-    if (scope === 'panel') {
-      CookieManager.setCookie(cookieName, 'zh-CN', 365);
-      return 'zh-CN';
-    }
-
-    if (scope === 'subscription') {
-      const legacyLang = CookieManager.getCookie(languageCookieNames.panel);
-      if (LanguageManager.isSupportLanguage(legacyLang)) {
-        CookieManager.setCookie(cookieName, legacyLang, 365);
-        return legacyLang;
-      }
-    }
-
-    if (window.navigator) {
-      const nav = window.navigator as Navigator & { userLanguage?: string };
-      lang = nav.language || nav.userLanguage || '';
-
-      const simularLangs: [string, string][] = [
-        ['ar', LanguageManager.supportedLanguages[0].value],
-        ['fa', LanguageManager.supportedLanguages[2].value],
-        ['ja', LanguageManager.supportedLanguages[5].value],
-        ['ru', LanguageManager.supportedLanguages[6].value],
-        ['vi', LanguageManager.supportedLanguages[7].value],
-        ['es', LanguageManager.supportedLanguages[8].value],
-        ['id', LanguageManager.supportedLanguages[9].value],
-        ['uk', LanguageManager.supportedLanguages[10].value],
-        ['tr', LanguageManager.supportedLanguages[11].value],
-        ['pt', LanguageManager.supportedLanguages[12].value],
-        ['sk', LanguageManager.supportedLanguages[13].value],
-      ];
-
-      simularLangs.forEach((pair) => {
-        if (lang === pair[0]) {
-          lang = pair[1];
-        }
-      });
-
-      if (LanguageManager.isSupportLanguage(lang)) {
-        CookieManager.setCookie(cookieName, lang, 365);
-      } else {
-        // 下游分支：首次访问默认简体中文，而非英文。
-        CookieManager.setCookie(cookieName, 'zh-CN', 365);
-        window.location.reload();
-      }
-    } else {
-      CookieManager.setCookie(cookieName, 'zh-CN', 365);
-      window.location.reload();
-    }
-
-    return lang;
+    // 下游分支：首次访问不区分 scope 一律简体中文，不跟随浏览器语言。
+    CookieManager.setCookie(cookieName, 'zh-CN', 365);
+    return 'zh-CN';
   }
 
   static setLanguage(language: string, scope: LanguageScope = 'panel'): void {

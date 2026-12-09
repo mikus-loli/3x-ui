@@ -1,8 +1,8 @@
 .api-docs-page.is-dark {
-  --sw-bg: #1f2026;
-  --sw-bg-soft: #25272e;
-  --sw-bg-input: #15161a;
-  --sw-bg-code: #0d0e12;
+  --sw-bg: #0f1729;
+  --sw-bg-soft: #151e2e;
+  --sw-bg-input: #0b1220;
+  --sw-bg-code: #080f1c;
   --sw-border: rgba(255, 255, 255, 0.08);
   --sw-border-strong: rgba(255, 255, 255, 0.15);
   --sw-text: rgba(255, 255, 255, 0.88);
@@ -13,9 +13,9 @@
 }
 
 .api-docs-page.is-dark.is-ultra {
-  --sw-bg: #0a0a0d;
-  --sw-bg-soft: #131316;
-  --sw-bg-input: #050507;
+  --sw-bg: #070b12;
+  --sw-bg-soft: #0d1320;
+  --sw-bg-input: #05070d;
   --sw-bg-code: #000;
   --sw-border: rgba(255, 255, 255, 0.06);
   --sw-border-strong: rgba(255, 255, 255, 0.12);

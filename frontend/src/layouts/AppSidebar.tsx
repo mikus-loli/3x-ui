@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ComponentType, CSSProperties } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import type { ComponentType, CSSProperties, ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Drawer, Layout, Menu, Tooltip } from 'antd';
+import { Drawer, Dropdown, Layout, Menu, Select } from 'antd';
 import type { MenuProps } from 'antd';
 import {
   ApartmentOutlined,
@@ -14,7 +14,7 @@ import {
   DesktopOutlined,
   DiscordOutlined,
   GithubOutlined,
-  HeartOutlined,
+  GlobalOutlined,
   LogoutOutlined,
   MailOutlined,
   MenuOutlined,
@@ -24,7 +24,6 @@ import {
   PushpinOutlined,
   ReadOutlined,
   SafetyOutlined,
-  SearchOutlined,
   SettingOutlined,
   SunOutlined,
   TelegramFilled,
@@ -32,126 +31,62 @@ import {
 } from '@ant-design/icons';
 
 import { endPanelSession } from '@/api/inboundInvalidation';
-import { HttpUtil } from '@/utils';
+import { HttpUtil, LanguageManager } from '@/utils';
 import { formatPanelVersion } from '@/lib/panel-version';
 import { pauseAnimationsUntilLeave, themeModeKey, useTheme } from '@/hooks/useTheme';
 import type { ThemeMode } from '@/hooks/useTheme';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useAllSettings } from '@/api/queries/useAllSettings';
 import { useCommandPalette } from '@/components/command-palette/useCommandPalette';
-import { PANEL_ROUTES } from '@/routes/panelRoutes';
+import { PANEL_ROUTES, PANEL_TITLE_KEYS } from '@/routes/panelRoutes';
+import ShellHeader from './ShellHeader';
 import './AppSidebar.css';
 
-const DONATE_URL = 'https://donate.sanaei.dev/';
-// The palette listens for Ctrl as well as Cmd, so the chip must not show a
-// Mac glyph to the Linux and Windows operators who are most of this panel's.
-const SHORTCUT_MODIFIER = /Mac|iPhone|iPad|iPod/.test(navigator.userAgent) ? '⌘' : 'Ctrl';
 const DOCS_URL = 'https://docs.sanaei.dev/';
 const REPO_URL = 'https://github.com/MHSanaei/3x-ui';
 const LOGOUT_KEY = '__logout__';
 const RAIL_WIDTH = 72;
-const SIDER_WIDTH = 220;
+const SIDER_WIDTH = 232;
+const SIDEBAR_COLLAPSED_KEY = 'sidebar-collapsed';
 const SIDEBAR_PINNED_KEY = 'sidebar-pinned';
+const MOBILE_QUERY_PX = 767;
+const TAB_PATHS = ['/', '/inbounds', '/clients', '/nodes'];
+const MORE_PATHS = [
+  '/settings',
+  '/groups',
+  '/hosts',
+  '/outbound',
+  '/routing',
+  '/xray',
+  '/api-docs',
+  '/sponsors',
+];
 
-let hoveredAcrossRemounts = false;
-
-function DonateButton({ ariaLabel }: { ariaLabel: string }) {
-  return (
-    <a
-      href={DONATE_URL}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="sidebar-donate"
-      aria-label={ariaLabel}
-      title={ariaLabel}
-    >
-      <HeartOutlined aria-hidden />
-    </a>
-  );
+function BrandMark() {
+  return <span className="brand-mark" aria-hidden />;
 }
 
-function DocsButton({ ariaLabel }: { ariaLabel: string }) {
-  return (
-    <a
-      href={DOCS_URL}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="sidebar-docs"
-      aria-label={ariaLabel}
-      title={ariaLabel}
-    >
-      <ReadOutlined aria-hidden />
-    </a>
-  );
+function themeIcon(mode: ThemeMode, isDark: boolean, isUltra: boolean): ReactNode {
+  if (mode === 'system') return <DesktopOutlined aria-hidden />;
+  if (!isDark) return <SunOutlined aria-hidden />;
+  return isUltra ? <MoonFilled aria-hidden /> : <MoonOutlined aria-hidden />;
 }
 
-function VersionBadge({ version, collapsed }: { version: string; collapsed?: boolean }) {
-  if (!version) return null;
-  const label = formatPanelVersion(version);
-  return (
-    <a
-      href={REPO_URL}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="sider-version"
-      aria-label={`GitHub ${label}`}
-      title={label}
-    >
-      <GithubOutlined aria-hidden />
-      {!collapsed && <span className="sider-version-text">{label}</span>}
-    </a>
-  );
-}
-
-function ThemeCycleButton({
-  id,
-  mode,
-  isDark,
-  isUltra,
-  onCycle,
-  ariaLabel,
-}: {
-  id: string;
-  mode: ThemeMode;
-  isDark: boolean;
-  isUltra: boolean;
-  onCycle: () => void;
-  ariaLabel: string;
-}) {
-  const icon =
-    mode === 'system' ? (
-      <DesktopOutlined aria-hidden />
-    ) : !isDark ? (
-      <SunOutlined aria-hidden />
-    ) : !isUltra ? (
-      <MoonOutlined aria-hidden />
-    ) : (
-      <MoonFilled aria-hidden />
-    );
-  return (
-    <button
-      id={id}
-      type="button"
-      className="sidebar-theme-cycle"
-      aria-label={ariaLabel}
-      title={ariaLabel}
-      onClick={onCycle}
-    >
-      {icon}
-    </button>
-  );
-}
-
-function readSidebarPinned() {
+function readSidebarCollapsed() {
   try {
-    return localStorage.getItem(SIDEBAR_PINNED_KEY) === 'true';
-  } catch {
-    return false;
-  }
+    const stored = localStorage.getItem(SIDEBAR_COLLAPSED_KEY);
+    if (stored === 'true') return true;
+    if (stored === 'false') return false;
+    const legacy = localStorage.getItem(SIDEBAR_PINNED_KEY);
+    if (legacy === 'true') return false;
+    if (legacy === 'false') return true;
+  } catch {}
+  return false;
 }
 
-function saveSidebarPinned(pinned: boolean) {
+function saveSidebarCollapsed(collapsed: boolean) {
   try {
-    localStorage.setItem(SIDEBAR_PINNED_KEY, String(pinned));
+    localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(collapsed));
   } catch {}
 }
 
@@ -161,56 +96,29 @@ export default function AppSidebar() {
   const { open: openCommandPalette } = useCommandPalette();
   const navigate = useNavigate();
   const { pathname, hash } = useLocation();
+  const { isMobile } = useMediaQuery(MOBILE_QUERY_PX);
   const { allSetting } = useAllSettings();
   const showSubFormats = !!(allSetting.subJsonEnable || allSetting.subClashEnable);
   const showSubBalancers = !!allSetting.subJsonEnable;
 
-  const [hovered, setHovered] = useState(() => hoveredAcrossRemounts);
-  const [pinned, setPinned] = useState(readSidebarPinned);
+  const [collapsed, setCollapsed] = useState(readSidebarCollapsed);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const railCollapsed = !hovered && !pinned;
+  const [language, setLanguage] = useState(() => LanguageManager.getLanguage());
+
   const railStyle = useMemo(
-    () => ({ '--sider-rail': `${pinned ? SIDER_WIDTH : RAIL_WIDTH}px` }) as CSSProperties,
-    [pinned],
+    () => ({ '--sider-rail': `${collapsed ? RAIL_WIDTH : SIDER_WIDTH}px` }) as CSSProperties,
+    [collapsed],
   );
-  const rootRef = useRef<HTMLDivElement>(null);
-
-  const updateHovered = useCallback((value: boolean) => {
-    hoveredAcrossRemounts = value;
-    setHovered(value);
-  }, []);
-
-  const togglePinned = useCallback(() => {
-    const next = !pinned;
-    saveSidebarPinned(next);
-    setPinned(next);
-  }, [pinned]);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const el = rootRef.current;
-      if (el) updateHovered(el.matches(':hover'));
-    }, 150);
-    return () => window.clearTimeout(timer);
-  }, [updateHovered]);
-
   const currentTheme: 'light' | 'dark' = isDark ? 'dark' : 'light';
   const panelVersion = window.X_UI_CUR_VER || '';
 
-  const tabs = useMemo<{ key: string; icon: ComponentType; title: string }[]>(
-    () => [
-      ...PANEL_ROUTES.map((route) => ({
-        key: route.path,
-        icon: route.icon,
-        title: t(route.titleKey),
-      })),
-      { key: LOGOUT_KEY, icon: LogoutOutlined, title: t('logout') },
-    ],
-    [t],
-  );
-
-  const navItems = useMemo(() => tabs.filter((tab) => tab.key !== LOGOUT_KEY), [tabs]);
-  const utilItems = useMemo(() => tabs.filter((tab) => tab.key === LOGOUT_KEY), [tabs]);
+  const toggleCollapsed = useCallback(() => {
+    setCollapsed((previous) => {
+      const next = !previous;
+      saveSidebarCollapsed(next);
+      return next;
+    });
+  }, []);
 
   const settingsChildren = useMemo<NonNullable<MenuProps['items']>>(() => {
     const children: NonNullable<MenuProps['items']> = [
@@ -301,34 +209,78 @@ export default function AppSidebar() {
 
   const openSubmenu = settingsActive ? '/settings' : xrayActive ? '/xray' : null;
   const [openKeys, setOpenKeys] = useState<string[]>(() => (openSubmenu ? [openSubmenu] : []));
-  if (openSubmenu && !openKeys.includes(openSubmenu)) {
-    setOpenKeys([...openKeys, openSubmenu]);
-  }
+  const effectiveOpenKeys =
+    openSubmenu && !openKeys.includes(openSubmenu) ? [...openKeys, openSubmenu] : openKeys;
+
+  const pageTitle = t(PANEL_TITLE_KEYS[pathname] || PANEL_TITLE_KEYS['/']);
+
+  const navItems = useMemo(
+    () =>
+      PANEL_ROUTES.map((route) => ({
+        key: route.path,
+        icon: route.icon,
+        title: t(route.titleKey),
+      })),
+    [t],
+  );
 
   const toMenuItems = useCallback(
-    (items: typeof tabs): MenuProps['items'] =>
-      items.map((tab) => {
-        const Icon = tab.icon;
-        if (tab.key === '/settings') {
+    (items: { key: string; icon: ComponentType; title: string }[]): MenuProps['items'] =>
+      items.map((item) => {
+        const Icon = item.icon;
+        if (item.key === '/settings') {
           return {
-            key: tab.key,
+            key: item.key,
             icon: <Icon aria-hidden />,
-            label: tab.title,
+            label: item.title,
             children: settingsChildren,
           };
         }
-        if (tab.key === '/xray') {
+        if (item.key === '/xray') {
           return {
-            key: tab.key,
+            key: item.key,
             icon: <Icon aria-hidden />,
-            label: tab.title,
+            label: item.title,
             children: xrayChildren,
           };
         }
-        return { key: tab.key, icon: <Icon aria-hidden />, label: tab.title, title: '' };
+        return { key: item.key, icon: <Icon aria-hidden />, label: item.title };
       }),
     [settingsChildren, xrayChildren],
   );
+
+  const menuItems = useMemo(() => toMenuItems(navItems), [navItems, toMenuItems]);
+  const tabRoutes = useMemo(
+    () => PANEL_ROUTES.filter((route) => TAB_PATHS.includes(route.path)),
+    [],
+  );
+  const moreRoutes = useMemo(
+    () => PANEL_ROUTES.filter((route) => MORE_PATHS.includes(route.path)),
+    [],
+  );
+
+  const languageOptions = useMemo(
+    () =>
+      LanguageManager.supportedLanguages.map((item) => ({
+        value: item.value,
+        label: `${item.icon} ${item.name}`,
+      })),
+    [],
+  );
+  const languageMenu = useMemo<MenuProps>(
+    () => ({
+      items: languageOptions.map((option) => ({ key: option.value, label: option.label })),
+      selectable: true,
+      selectedKeys: [language],
+      onClick: ({ key }) => {
+        setLanguage(key);
+        LanguageManager.setLanguage(key);
+      },
+    }),
+    [languageOptions, language],
+  );
+  const currentLanguage = LanguageManager.supportedLanguages.find((item) => item.value === language);
+  const languageLabel = `${t('pages.settings.language')}: ${currentLanguage?.name ?? language}`;
 
   const openLink = useCallback(
     async (key: string) => {
@@ -360,192 +312,243 @@ export default function AppSidebar() {
 
   const themeLabel = `${t('menu.theme')}: ${t(themeModeKey(mode, isUltra))}`;
 
+  const isRouteActive = (path: string) =>
+    path === '/' ? pathname === '/' || pathname === '' : pathname === path;
+
+  const closeDrawer = useCallback(() => setDrawerOpen(false), []);
+  const go = (path: string) => {
+    closeDrawer();
+    navigate(path);
+  };
+
   return (
-    <div
-      ref={rootRef}
-      className={`ant-sidebar${pinned ? ' sidebar-pinned' : ''}`}
-      style={railStyle}
-      onMouseEnter={() => updateHovered(true)}
-      onMouseLeave={() => updateHovered(false)}
-    >
+    <div className="ant-sidebar" style={railStyle}>
+      <ShellHeader
+        title={pageTitle}
+        isMobile={isMobile}
+        onOpenSearch={openCommandPalette}
+        onOpenMore={() => setDrawerOpen(true)}
+      />
+
       <Layout.Sider
         theme={currentTheme}
         width={SIDER_WIDTH}
         collapsedWidth={RAIL_WIDTH}
-        collapsed={railCollapsed}
+        collapsed={collapsed}
       >
         <div className="sider-brand">
-          <div className="brand-block">
-            <span className="brand-text">{railCollapsed ? '3X' : '3X-UI'}</span>
-          </div>
-          {!railCollapsed && (
-            <div className="brand-actions">
-              <button
-                type="button"
-                className="sidebar-pin"
-                aria-label={t('menu.pinSidebar')}
-                aria-pressed={pinned}
-                title={t(pinned ? 'menu.unpinSidebar' : 'menu.pinSidebar')}
-                onClick={togglePinned}
-              >
-                {pinned ? <PushpinFilled aria-hidden /> : <PushpinOutlined aria-hidden />}
-              </button>
-              <DocsButton ariaLabel={t('menu.docs') || 'Documentation'} />
-              <DonateButton ariaLabel={t('menu.donate') || 'Donate'} />
-              <ThemeCycleButton
-                id="theme-cycle"
-                mode={mode}
-                isDark={isDark}
-                isUltra={isUltra}
-                onCycle={() => cycleTheme('theme-cycle')}
-                ariaLabel={themeLabel}
-              />
-            </div>
+          <BrandMark />
+          {!collapsed && (
+            <>
+              <span className="brand-wordmark">xpanel</span>
+              {panelVersion && (
+                <span className="brand-version" title={panelVersion}>
+                  {formatPanelVersion(panelVersion)}
+                </span>
+              )}
+            </>
           )}
         </div>
-        <Tooltip
-          title={
-            railCollapsed ? t('commandPalette.title') || 'Command Palette (Ctrl + K)' : undefined
-          }
-          placement="right"
-        >
-          <button
-            type="button"
-            className={`sidebar-command-trigger${railCollapsed ? ' collapsed' : ''}`}
-            onClick={openCommandPalette}
-            aria-label={t('commandPalette.title') || 'Command Palette (Ctrl + K)'}
-          >
-            <span className="sidebar-command-left">
-              <SearchOutlined aria-hidden className="sidebar-command-icon" />
-              <span className="sidebar-command-text">
-                {t('commandPalette.search') || 'Search...'}
-              </span>
-            </span>
-            <span className="sidebar-command-kbd">
-              <span className="kbd-cmd">{SHORTCUT_MODIFIER}</span>
-              <span className="kbd-key">K</span>
-            </span>
-          </button>
-        </Tooltip>
         <Menu
           theme={currentTheme}
           mode="inline"
+          inlineCollapsed={collapsed}
+          inlineIndent={14}
           selectedKeys={[selectedKey]}
-          openKeys={railCollapsed ? undefined : openKeys}
+          openKeys={collapsed ? undefined : effectiveOpenKeys}
           onOpenChange={(keys) => setOpenKeys(keys as string[])}
           className="sider-nav"
-          items={toMenuItems(navItems)}
-          onClick={onMenuClick}
-        />
-        <Menu
-          theme={currentTheme}
-          mode="inline"
-          selectedKeys={[selectedKey]}
-          className="sider-utility"
-          items={toMenuItems(utilItems)}
+          items={menuItems}
           onClick={onMenuClick}
         />
         <div className="sider-footer">
-          <VersionBadge version={panelVersion} collapsed={railCollapsed} />
+          <div className="sider-footer-actions">
+            <button
+              type="button"
+              className="sider-action sider-pin"
+              aria-label={t(collapsed ? 'menu.pinSidebar' : 'menu.unpinSidebar')}
+              title={t(collapsed ? 'menu.pinSidebar' : 'menu.unpinSidebar')}
+              aria-expanded={!collapsed}
+              onClick={toggleCollapsed}
+            >
+              {collapsed ? <PushpinOutlined aria-hidden /> : <PushpinFilled aria-hidden />}
+            </button>
+            <button
+              id="theme-cycle"
+              type="button"
+              className="sider-action sidebar-theme-cycle"
+              aria-label={themeLabel}
+              title={themeLabel}
+              onClick={() => cycleTheme('theme-cycle')}
+            >
+              {themeIcon(mode, isDark, isUltra)}
+            </button>
+            <Dropdown menu={languageMenu} trigger={['click']} placement="top">
+              <button
+                type="button"
+                className="sider-action"
+                aria-label={languageLabel}
+                title={languageLabel}
+              >
+                <GlobalOutlined aria-hidden />
+              </button>
+            </Dropdown>
+            <a
+              href={REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="sider-action"
+              aria-label="GitHub"
+              title="GitHub"
+            >
+              <GithubOutlined aria-hidden />
+            </a>
+            <a
+              href={DOCS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="sider-action"
+              aria-label={t('menu.docs')}
+              title={t('menu.docs')}
+            >
+              <ReadOutlined aria-hidden />
+            </a>
+            <button
+              type="button"
+              className="sider-action sider-action-danger"
+              aria-label={t('logout')}
+              title={t('logout')}
+              onClick={() => openLink(LOGOUT_KEY)}
+            >
+              <LogoutOutlined aria-hidden />
+            </button>
+          </div>
         </div>
       </Layout.Sider>
+
+      {isMobile && (
+        <nav className="mobile-tabbar">
+          {tabRoutes.map((route) => {
+            const Icon = route.icon;
+            const active = isRouteActive(route.path);
+            return (
+              <button
+                key={route.path}
+                type="button"
+                className={`mobile-tab${active ? ' is-active' : ''}`}
+                aria-current={active ? 'page' : undefined}
+                onClick={() => go(route.path)}
+              >
+                <Icon aria-hidden />
+                <span>{t(route.titleKey)}</span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            className={`mobile-tab${drawerOpen ? ' is-active' : ''}`}
+            aria-label={t('menu.openMenu')}
+            onClick={() => setDrawerOpen(true)}
+          >
+            <MenuOutlined aria-hidden />
+            <span>{t('more')}</span>
+          </button>
+        </nav>
+      )}
 
       <Drawer
         placement="left"
         closable={false}
         open={drawerOpen}
-        rootClassName={currentTheme}
-        size="min(82vw, 320px)"
+        size="min(86vw, 340px)"
         styles={{
-          wrapper: { padding: 0 },
           body: { padding: 0, display: 'flex', flexDirection: 'column', height: '100%' },
           header: { display: 'none' },
         }}
-        onClose={() => setDrawerOpen(false)}
+        onClose={closeDrawer}
       >
-        <div className="drawer-header">
-          <div className="brand-block">
-            <span className="drawer-brand">3X-UI</span>
+        <div className="drawer-head">
+          <div className="drawer-brand">
+            <BrandMark />
+            <span className="brand-wordmark">xpanel</span>
           </div>
-          <div className="drawer-header-actions">
-            <DocsButton ariaLabel={t('menu.docs') || 'Documentation'} />
-            <DonateButton ariaLabel={t('menu.donate') || 'Donate'} />
-            <ThemeCycleButton
-              id="theme-cycle-drawer"
-              mode={mode}
-              isDark={isDark}
-              isUltra={isUltra}
-              onCycle={() => cycleTheme('theme-cycle-drawer')}
-              ariaLabel={themeLabel}
-            />
+          <button
+            type="button"
+            className="drawer-close"
+            aria-label={t('close')}
+            onClick={closeDrawer}
+          >
+            <CloseOutlined aria-hidden />
+          </button>
+        </div>
+        <div className="drawer-scroll">
+          <div className="more-drawer-label">{t('more')}</div>
+          <nav className="more-drawer-list">
+            {moreRoutes.map((route) => {
+              const Icon = route.icon;
+              const active = isRouteActive(route.path);
+              return (
+                <button
+                  key={route.path}
+                  type="button"
+                  className={`more-drawer-item${active ? ' is-active' : ''}`}
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => go(route.path)}
+                >
+                  <Icon aria-hidden />
+                  <span>{t(route.titleKey)}</span>
+                </button>
+              );
+            })}
+          </nav>
+          <div className="more-drawer-section">
+            <div className="more-drawer-row">
+              <GlobalOutlined aria-hidden className="more-row-icon" />
+              <span className="more-row-text">{t('pages.settings.language')}</span>
+              <Select
+                size="small"
+                value={language}
+                options={languageOptions}
+                popupMatchSelectWidth={false}
+                onChange={(value) => {
+                  setLanguage(value);
+                  LanguageManager.setLanguage(value);
+                }}
+                className="more-language-select"
+                aria-label={t('pages.settings.language')}
+              />
+            </div>
             <button
-              className="drawer-close"
               type="button"
-              aria-label={t('close')}
-              onClick={() => setDrawerOpen(false)}
+              className="more-drawer-row"
+              onClick={() => cycleTheme('theme-cycle-drawer')}
             >
-              <CloseOutlined aria-hidden />
+              <span className="more-row-icon">{themeIcon(mode, isDark, isUltra)}</span>
+              <span className="more-row-text">{themeLabel}</span>
+            </button>
+            <a
+              href={DOCS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="more-drawer-row"
+            >
+              <ReadOutlined aria-hidden className="more-row-icon" />
+              <span className="more-row-text">{t('menu.docs')}</span>
+            </a>
+            <button
+              type="button"
+              className="more-drawer-row is-danger"
+              onClick={() => openLink(LOGOUT_KEY)}
+            >
+              <LogoutOutlined aria-hidden className="more-row-icon" />
+              <span className="more-row-text">{t('logout')}</span>
             </button>
           </div>
         </div>
-        <button
-          type="button"
-          className="sidebar-command-trigger"
-          onClick={() => {
-            setDrawerOpen(false);
-            openCommandPalette();
-          }}
-          aria-label={t('commandPalette.title') || 'Command Palette (Ctrl + K)'}
-          style={{ margin: '8px 12px 4px', width: 'calc(100% - 24px)' }}
-        >
-          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <SearchOutlined aria-hidden className="sidebar-command-icon" />
-            <span>{t('commandPalette.search') || 'Search...'}</span>
-          </span>
-          <span className="sidebar-command-kbd">
-            <span className="kbd-cmd">{SHORTCUT_MODIFIER}</span>
-            <span className="kbd-key">K</span>
-          </span>
-        </button>
-        <Menu
-          theme={currentTheme}
-          mode="inline"
-          selectedKeys={[selectedKey]}
-          openKeys={openKeys}
-          onOpenChange={(keys) => setOpenKeys(keys as string[])}
-          className="drawer-menu drawer-nav"
-          items={toMenuItems(navItems)}
-          onClick={(info) => {
-            onMenuClick(info);
-            setDrawerOpen(false);
-          }}
-        />
-        <Menu
-          theme={currentTheme}
-          mode="inline"
-          selectedKeys={[selectedKey]}
-          className="drawer-menu drawer-utility"
-          items={toMenuItems(utilItems)}
-          onClick={(info) => {
-            onMenuClick(info);
-            setDrawerOpen(false);
-          }}
-        />
-        <div className="drawer-footer">
-          <VersionBadge version={panelVersion} />
+        <div className="drawer-foot">
+          <span className="drawer-version">{formatPanelVersion(panelVersion)}</span>
         </div>
       </Drawer>
-
-      {!drawerOpen && (
-        <button
-          className="drawer-handle"
-          type="button"
-          aria-label={t('menu.openMenu')}
-          onClick={() => setDrawerOpen(true)}
-        >
-          <MenuOutlined aria-hidden />
-        </button>
-      )}
     </div>
   );
 }

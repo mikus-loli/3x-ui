@@ -106,50 +106,56 @@ const initialDark = resolveDark(initialMode, systemPrefersDark());
 applyDom(initialDark, initialUltra && initialDark);
 
 const DARK_TOKENS = {
-  colorBgBase: '#1a1b1f',
-  colorBgLayout: '#1a1b1f',
-  colorBgContainer: '#23252b',
-  colorBgElevated: '#2d2f37',
+  colorPrimary: '#3b82f6',
+  colorLink: '#60a5fa',
+  colorBgBase: '#0b1220',
+  colorBgLayout: '#0b1220',
+  colorBgContainer: '#151e2e',
+  colorBgElevated: '#1b2740',
+  colorBorder: 'rgba(148, 163, 184, 0.28)',
+  colorBorderSecondary: 'rgba(148, 163, 184, 0.14)',
+  colorSplit: 'rgba(148, 163, 184, 0.16)',
+  borderRadius: 8,
 };
 const ULTRA_DARK_TOKENS = {
-  colorBgBase: '#000',
-  colorBgLayout: '#000',
-  colorBgContainer: '#101013',
-  colorBgElevated: '#1a1a1e',
+  colorPrimary: '#3b82f6',
+  colorLink: '#60a5fa',
+  colorBgBase: '#05070d',
+  colorBgLayout: '#05070d',
+  colorBgContainer: '#0d1320',
+  colorBgElevated: '#121a2b',
+  colorBorder: 'rgba(148, 163, 184, 0.22)',
+  colorBorderSecondary: 'rgba(148, 163, 184, 0.1)',
+  colorSplit: 'rgba(148, 163, 184, 0.12)',
+  borderRadius: 8,
 };
 const DARK_LAYOUT_TOKENS = {
-  bodyBg: '#1a1b1f',
-  headerBg: '#15161a',
+  bodyBg: '#0b1220',
+  headerBg: '#0b1220',
   headerColor: '#ffffff',
-  footerBg: '#1a1b1f',
-  siderBg: '#15161a',
-  triggerBg: '#23252b',
+  footerBg: '#0b1220',
+  siderBg: '#0d1523',
+  triggerBg: '#151e2e',
   triggerColor: '#ffffff',
 };
 const ULTRA_DARK_LAYOUT_TOKENS = {
-  bodyBg: '#000',
-  headerBg: '#050507',
+  bodyBg: '#05070d',
+  headerBg: '#05070d',
   headerColor: '#ffffff',
-  footerBg: '#000',
-  siderBg: '#050507',
-  triggerBg: '#1a1a1e',
+  footerBg: '#05070d',
+  siderBg: '#05080f',
+  triggerBg: '#0d1320',
   triggerColor: '#ffffff',
 };
 const DARK_MENU_TOKENS = {
-  darkItemBg: '#15161a',
-  darkSubMenuItemBg: '#1a1b1f',
-  darkPopupBg: '#23252b',
+  darkItemBg: '#0d1523',
+  darkSubMenuItemBg: '#0b1220',
+  darkPopupBg: '#1b2740',
 };
 const ULTRA_DARK_MENU_TOKENS = {
-  darkItemBg: '#050507',
-  darkSubMenuItemBg: '#000',
-  darkPopupBg: '#101013',
-};
-const DARK_CARD_TOKENS = {
-  colorBorderSecondary: 'rgba(255, 255, 255, 0.06)',
-};
-const ULTRA_DARK_CARD_TOKENS = {
-  colorBorderSecondary: 'rgba(255, 255, 255, 0.04)',
+  darkItemBg: '#05080f',
+  darkSubMenuItemBg: '#05070d',
+  darkPopupBg: '#121a2b',
 };
 const STATISTIC_TOKENS = {
   contentFontSize: 17,
@@ -202,7 +208,6 @@ export function buildAntdThemeConfig(isDark: boolean, isUltra: boolean): ThemeCo
     components: {
       Layout: isUltra ? ULTRA_DARK_LAYOUT_TOKENS : DARK_LAYOUT_TOKENS,
       Menu: isUltra ? ULTRA_DARK_MENU_TOKENS : DARK_MENU_TOKENS,
-      Card: isUltra ? ULTRA_DARK_CARD_TOKENS : DARK_CARD_TOKENS,
       Statistic: STATISTIC_TOKENS,
     },
   };

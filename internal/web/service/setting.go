@@ -65,6 +65,9 @@ var defaultValueMap = map[string]string{
 	"secret":                  random.Seq(32),
 	"panelGuid":               uuid.NewString(),
 	"apiToken":                "",
+	"backupEnabled":           "false",
+	"backupIntervalHours":     "24",
+	"backupKeep":              "7",
 	// Node mTLS material (opt-in). All default empty: the CA + master client
 	// cert are minted lazily on first use, and the node-side trust CA is pasted
 	// in by the operator. Kept out of entity.AllSetting so private keys never

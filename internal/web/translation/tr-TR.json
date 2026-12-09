@@ -2096,7 +2096,24 @@
       "wechatReportTime": "Rapor zamanlaması",
       "wechatReportTimeDesc": "Cron ifadesi veya @daily gibi bir ön ayar kullanın.",
       "wechatEvents": "Olay uyarıları",
-      "wechatEventsDesc": "Bildirim gönderecek olayları seçin ve uyarı eşiklerini ayarlayın."
+      "wechatEventsDesc": "Bildirim gönderecek olayları seçin ve uyarı eşiklerini ayarlayın.",
+      "backupSettings": "Yedekleme",
+      "backup": {
+        "enabled": "Otomatik veritabanı yedekleme",
+        "enabledDesc": "Panel veritabanını veritabanı dosyasının yanındaki backup klasörüne kopyalar.",
+        "intervalHours": "Yedekleme aralığı",
+        "intervalHoursDesc": "Panel çalışırken ne sıklıkla yeni yedek oluşturulacağı.",
+        "keep": "Saklanacak yedek sayısı",
+        "keepDesc": "Her yeni yedekten sonra en eski yedekler silinir, böylece toplam bu sayıda kalır.",
+        "files": "Kayıtlı yedekler",
+        "empty": "Henüz yedek yok.",
+        "hours": "{count} saat",
+        "deleteConfirm": "Bu yedek silinsin mi?",
+        "deleted": "Yedek silindi",
+        "saved": "Yedekleme ayarları kaydedildi",
+        "loadError": "Yedekleme ayarları yüklenemedi",
+        "unsupported": "PostgreSQL kullanılırken zamanlanmış yedekleme kullanılamaz. Veritabanını panelden elle indirin."
+      }
     },
     "xray": {
       "save": "Kaydet",

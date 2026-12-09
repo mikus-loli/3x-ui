@@ -2096,7 +2096,24 @@
       "wechatReportTime": "レポートのスケジュール",
       "wechatReportTimeDesc": "Cron 式または @daily などのプリセットを使用します。",
       "wechatEvents": "イベントアラート",
-      "wechatEventsDesc": "WeChat 通知を送信するイベントとアラートのしきい値を選択します。"
+      "wechatEventsDesc": "WeChat 通知を送信するイベントとアラートのしきい値を選択します。",
+      "backupSettings": "バックアップ",
+      "backup": {
+        "enabled": "データベースの自動バックアップ",
+        "enabledDesc": "データベースファイルと同じ場所の backup フォルダーにパネルのデータベースを保存します。",
+        "intervalHours": "バックアップ間隔",
+        "intervalHoursDesc": "パネル稼働中に新しいバックアップを作成する頻度。",
+        "keep": "保持するバックアップ数",
+        "keepDesc": "新しいバックアップの作成後に最も古いものから削除され、常にこの数に保たれます。",
+        "files": "保存済みのバックアップ",
+        "empty": "バックアップはまだありません。",
+        "hours": "{count} 時間",
+        "deleteConfirm": "このバックアップを削除しますか？",
+        "deleted": "バックアップを削除しました",
+        "saved": "バックアップ設定を保存しました",
+        "loadError": "バックアップ設定を読み込めませんでした",
+        "unsupported": "パネルが PostgreSQL の場合は定期バックアップを利用できません。パネルから手動でデータベースをダウンロードしてください。"
+      }
     },
     "xray": {
       "importRules": "ルールをインポート",

@@ -2096,7 +2096,24 @@
       "wechatReportTime": "报告时间",
       "wechatReportTimeDesc": "使用 Cron 表达式或 @daily 等预设。",
       "wechatEvents": "事件告警",
-      "wechatEventsDesc": "选择需要发送微信通知的面板事件，并设置告警阈值。"
+      "wechatEventsDesc": "选择需要发送微信通知的面板事件，并设置告警阈值。",
+      "backupSettings": "备份",
+      "backup": {
+        "enabled": "自动备份数据库",
+        "enabledDesc": "将面板数据库复制到数据库文件旁的 backup 目录。",
+        "intervalHours": "备份周期",
+        "intervalHoursDesc": "面板运行期间创建新备份的间隔。",
+        "keep": "保留份数",
+        "keepDesc": "每次新建备份后会删除最旧的备份，使总数保持在该值。",
+        "files": "已保存的备份",
+        "empty": "暂无备份。",
+        "hours": "{count} 小时",
+        "deleteConfirm": "确定删除此备份？",
+        "deleted": "备份已删除",
+        "saved": "备份设置已保存",
+        "loadError": "无法加载备份设置",
+        "unsupported": "面板使用 PostgreSQL 时不支持定时备份。请手动从面板下载数据库。"
+      }
     },
     "xray": {
       "importRules": "导入规则",

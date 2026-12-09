@@ -2223,7 +2223,24 @@
       "wechatReportTime": "Plán prehľadov",
       "wechatReportTimeDesc": "Použite výraz cron alebo predvoľbu ako @daily.",
       "wechatEvents": "Upozornenia na udalosti",
-      "wechatEventsDesc": "Vyberte udalosti pre oznámenia a nastavte prahy upozornení."
+      "wechatEventsDesc": "Vyberte udalosti pre oznámenia a nastavte prahy upozornení.",
+      "backupSettings": "Zálohy",
+      "backup": {
+        "enabled": "Automatické zálohovanie databázy",
+        "enabledDesc": "Kopíruje databázu panela do priečinka backup vedľa súboru databázy.",
+        "intervalHours": "Interval zálohovania",
+        "intervalHoursDesc": "Ako často sa vytvorí nová záloha počas behu panela.",
+        "keep": "Počet záloh na uchovanie",
+        "keepDesc": "Po každej novej zálohe sa najstaršie zálohy odstránia, takže celkový počet zostane na tejto hodnote.",
+        "files": "Uložené zálohy",
+        "empty": "Zatiaľ žiadne zálohy.",
+        "hours": "{count} hodín",
+        "deleteConfirm": "Odstrániť túto zálohu?",
+        "deleted": "Záloha bola odstránená",
+        "saved": "Nastavenia zálohovania boli uložené",
+        "loadError": "Nepodarilo sa načítať nastavenia zálohovania",
+        "unsupported": "Plánované zálohovanie nie je dostupné pri PostgreSQL. Stiahnite databázu manuálne z panela."
+      }
     },
     "xray": {
       "save": "Uložiť",

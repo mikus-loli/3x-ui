@@ -2223,7 +2223,24 @@
       "wechatReportTime": "Report schedule",
       "wechatReportTimeDesc": "Use a cron expression or a preset such as @daily.",
       "wechatEvents": "Event alerts",
-      "wechatEventsDesc": "Choose which panel events send WeChat notifications and set the alert thresholds."
+      "wechatEventsDesc": "Choose which panel events send WeChat notifications and set the alert thresholds.",
+      "backupSettings": "Backup",
+      "backup": {
+        "enabled": "Automatic database backups",
+        "enabledDesc": "Back up the panel database to the backup folder next to the database file.",
+        "intervalHours": "Backup interval",
+        "intervalHoursDesc": "How often a new backup is created while the panel is running.",
+        "keep": "Backups to keep",
+        "keepDesc": "The oldest backups are deleted after each new one, so the total stays at this count.",
+        "files": "Stored backups",
+        "empty": "No backups yet.",
+        "hours": "{count} hours",
+        "deleteConfirm": "Delete this backup?",
+        "deleted": "Backup deleted",
+        "saved": "Backup settings saved",
+        "loadError": "Couldn't load backup settings",
+        "unsupported": "Scheduled backups aren't available on PostgreSQL. Download the database manually from the panel."
+      }
     },
     "xray": {
       "save": "Save",

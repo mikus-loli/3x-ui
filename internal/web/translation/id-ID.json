@@ -2096,7 +2096,24 @@
       "wechatReportTime": "Jadwal laporan",
       "wechatReportTimeDesc": "Gunakan ekspresi cron atau preset seperti @daily.",
       "wechatEvents": "Peringatan peristiwa",
-      "wechatEventsDesc": "Pilih peristiwa yang mengirim notifikasi dan atur ambang peringatan."
+      "wechatEventsDesc": "Pilih peristiwa yang mengirim notifikasi dan atur ambang peringatan.",
+      "backupSettings": "Cadangan",
+      "backup": {
+        "enabled": "Cadangan database otomatis",
+        "enabledDesc": "Menyalin database panel ke folder backup di samping file database.",
+        "intervalHours": "Interval cadangan",
+        "intervalHoursDesc": "Seberapa sering cadangan baru dibuat saat panel berjalan.",
+        "keep": "Jumlah cadangan disimpan",
+        "keepDesc": "Cadangan terlama dihapus setelah setiap cadangan baru, sehingga total tetap pada angka ini.",
+        "files": "Cadangan tersimpan",
+        "empty": "Belum ada cadangan.",
+        "hours": "{count} jam",
+        "deleteConfirm": "Hapus cadangan ini?",
+        "deleted": "Cadangan dihapus",
+        "saved": "Pengaturan cadangan disimpan",
+        "loadError": "Gagal memuat pengaturan cadangan",
+        "unsupported": "Cadangan terjadwal tidak tersedia di PostgreSQL. Unduh database secara manual dari panel."
+      }
     },
     "xray": {
       "save": "Simpan",

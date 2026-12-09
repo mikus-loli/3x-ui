@@ -1,0 +1,74 @@
+.log-filter-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.log-filter-fields {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.log-filter-input {
+  flex: 1 1 220px;
+  min-width: 160px;
+}
+
+.log-filter-level {
+  min-width: 108px;
+}
+
+.log-filter-count {
+  margin-left: auto;
+  font-size: 12px;
+  opacity: 0.65;
+  white-space: nowrap;
+}
+
+.log-filter-bar-mobile {
+  align-items: stretch;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.log-filter-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.log-filter-bar-mobile .log-filter-count {
+  margin-left: auto;
+}
+
+.log-filter-bar-mobile .log-filter-input {
+  flex: 1 1 100%;
+}
+
+.log-filter-bar-mobile .log-filter-fields {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.log-match {
+  padding: 0 1px;
+  border-radius: 2px;
+  background: #ffe58f;
+  color: inherit;
+}
+
+body.dark .log-match {
+  background: #6b4d00;
+  color: #fff;
+}
+
+html[data-theme='ultra-dark'] .log-match {
+  background: #7a5900;
+  color: #fff;
+}

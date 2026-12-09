@@ -25,8 +25,7 @@ function ContainerMetricsPreview({ unavailable = false }: { unavailable?: boolea
           percent={status.swap.percent}
           statusColor={status.swap.color}
           detail="18.46 MiB / 512 MiB"
-          footLeft="Container"
-          footRight="2 vCPU"
+          foot="Peak 3.7%"
           data={unavailable ? [] : [3.5, 3.6, 3.6]}
           isMobile={false}
         />

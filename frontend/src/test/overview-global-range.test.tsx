@@ -7,7 +7,6 @@ import { renderWithProviders } from './test-utils';
 const { get, chart } = vi.hoisted(() => ({ get: vi.fn(), chart: vi.fn() }));
 
 vi.mock('@/layouts/AppSidebar', () => ({ default: () => null }));
-vi.mock('@/components/sponsor/SponsorSlot', () => ({ default: () => null }));
 vi.mock('@/components/viz', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/components/viz')>();
   return {
@@ -62,28 +61,29 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('uses one action-bar selector to update all chart summaries and save the range', async () => {
+it('uses the network-card selector to update all chart summaries and save the range', async () => {
   renderWithProviders(<IndexPage />);
   const control = rangeControl();
-  const metrics = screen.getByRole('button', { name: 'Xray Metrics' });
-  expect(metrics.closest('.ov-bar')?.contains(control)).toBe(true);
+  expect(control.closest('.ov-net')).not.toBeNull();
 
   fireEvent.mouseDown(control);
   fireEvent.click(await screen.findByRole('option', { name: '30m' }));
   await waitFor(() => expect(window.localStorage.getItem(key)).toBe('30'));
   expect(
     await within(screen.getByRole('group', { name: 'CPU' })).findAllByText('30%'),
-  ).toHaveLength(2);
+  ).toHaveLength(1);
   expect(
     await within(screen.getByRole('group', { name: 'RAM' })).findAllByText('31%'),
-  ).toHaveLength(2);
+  ).toHaveLength(1);
   expect(historyRequests()).toContain('/panel/api/server/overviewHistory/30');
   for (const value of [30, 31, 32, 33]) {
     expect(chart).toHaveBeenCalledWith([value], undefined);
   }
   expect(chart).toHaveBeenCalledWith([34], [35]);
-  expect(chart).toHaveBeenCalledWith([36], [37]);
-});
+
+  fireEvent.click(screen.getByRole('button', { name: 'Actions' }));
+  expect(await screen.findByRole('menuitem', { name: 'Xray Metrics' })).toBeTruthy();
+}, 15000);
 
 it.each([5, 30, 60, 360, 720])(
   'restores %im on mount without querying the default history window',
@@ -142,7 +142,7 @@ it('applies a new range and updates its charts when saving the preference is blo
   expect(window.localStorage.getItem(key)).toBe('30');
   expect(
     await within(screen.getByRole('group', { name: 'CPU' })).findAllByText('60%'),
-  ).toHaveLength(2);
+  ).toHaveLength(1);
   expect(historyRequests()).toEqual([
     '/panel/api/server/overviewHistory/30',
     '/panel/api/server/overviewHistory/60',

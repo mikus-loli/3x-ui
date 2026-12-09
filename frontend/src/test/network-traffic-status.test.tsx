@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Status } from '@/models/status';
 import { StatusSchema } from '@/schemas/status';
-import ThroughputCard from '@/pages/index/ThroughputCard';
+import NetworkCard from '@/pages/index/NetworkCard';
 import { useOverviewHistory } from '@/pages/index/useOverviewHistory';
 import { HttpUtil, Msg } from '@/utils';
 import { renderWithProviders } from './test-utils';
@@ -33,12 +33,14 @@ describe('network traffic status', () => {
       error: 'device removed',
     });
     renderWithProviders(
-      <ThroughputCard
+      <NetworkCard
         status={status}
         up={[100]}
         down={[200]}
         labels={['12:00']}
         isMobile={false}
+        range={2}
+        onRangeChange={() => undefined}
       />,
     );
     expect(

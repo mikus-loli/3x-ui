@@ -22,14 +22,12 @@ import { useStatusQuery } from '@/api/queries/useStatusQuery';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import AppSidebar from '@/layouts/AppSidebar';
 import { LazyMount } from '@/components/utility';
-import SponsorSlot from '@/components/sponsor/SponsorSlot';
 import { setMessageInstance } from '@/utils/messageBus';
 import OverviewActionBar from './OverviewActionBar';
 import VitalTile from './VitalTile';
-import ThroughputCard from './ThroughputCard';
-import ConnectionsCard from './ConnectionsCard';
+import NetworkCard from './NetworkCard';
 import SystemStrip from './SystemStrip';
-import { mean, peak, useOverviewHistory } from './useOverviewHistory';
+import { peak, useOverviewHistory } from './useOverviewHistory';
 import { OVERVIEW_RANGES } from './OverviewRangeSelect';
 import type { OverviewRange } from './OverviewRangeSelect';
 import type { PanelUpdateInfo } from './PanelUpdateModal';
@@ -232,8 +230,6 @@ export default function IndexPage() {
                     panelVersion={displayVersion}
                     latestVersion={panelUpdateInfo.latestVersion}
                     updateAvailable={panelUpdateInfo.updateAvailable}
-                    historyRange={historyRange}
-                    onHistoryRangeChange={changeHistoryRange}
                     onStopXray={stopXray}
                     onRestartXray={restartXray}
                     onOpenLogs={() => setLogsOpen(true)}
@@ -247,16 +243,12 @@ export default function IndexPage() {
                     onOpenVersionSwitch={() => setVersionOpen(true)}
                   />
 
-                  <SponsorSlot slot="dashboard" />
-
                   {health && (
                     <div className="ov-health" style={{ color: health.color }}>
                       <span className="ov-health-mark" />
                       {health.text}
                     </div>
                   )}
-
-                  <hr className="ov-rule" />
 
                   <div className="ov-vitals">
                     <VitalTile
@@ -274,11 +266,7 @@ export default function IndexPage() {
                               status.cpuSpeedMhz,
                             )
                       }
-                      footLeft={metricFoot(
-                        t('pages.index.avg'),
-                        `${mean(history.series.cpu).toFixed(0)}%`,
-                      )}
-                      footRight={metricFoot(
+                      foot={metricFoot(
                         t('pages.index.peak'),
                         `${peak(history.series.cpu).toFixed(0)}%`,
                       )}
@@ -291,11 +279,7 @@ export default function IndexPage() {
                       percent={status.mem.percent}
                       statusColor={status.mem.color}
                       detail={`${SizeFormatter.sizeFormat(status.mem.current)} / ${SizeFormatter.sizeFormat(status.mem.total)}`}
-                      footLeft={metricFoot(
-                        t('pages.index.avg'),
-                        `${mean(history.series.mem).toFixed(0)}%`,
-                      )}
-                      footRight={metricFoot(
+                      foot={metricFoot(
                         t('pages.index.peak'),
                         `${peak(history.series.mem).toFixed(0)}%`,
                       )}
@@ -309,11 +293,7 @@ export default function IndexPage() {
                       percent={status.swap.percent}
                       statusColor={status.swap.color}
                       detail={`${SizeFormatter.sizeFormat(status.swap.current)} / ${SizeFormatter.sizeFormat(status.swap.total)}`}
-                      footLeft={metricFoot(
-                        t('pages.index.avg'),
-                        `${mean(history.series.swap).toFixed(1)}%`,
-                      )}
-                      footRight={metricFoot(
+                      foot={metricFoot(
                         t('pages.index.peak'),
                         `${peak(history.series.swap).toFixed(0)}%`,
                       )}
@@ -326,35 +306,21 @@ export default function IndexPage() {
                       percent={status.disk.percent}
                       statusColor={status.disk.color}
                       detail={`${SizeFormatter.sizeFormat(status.disk.current)} / ${SizeFormatter.sizeFormat(totalDisk)}`}
-                      footLeft={metricFoot(
-                        t('pages.index.free'),
-                        SizeFormatter.sizeFormat(freeDisk),
-                      )}
-                      footRight={metricFoot(
-                        t('pages.index.avg'),
-                        `${mean(history.series.diskUsage).toFixed(1)}%`,
-                      )}
+                      foot={metricFoot(t('pages.index.free'), SizeFormatter.sizeFormat(freeDisk))}
                       data={history.series.diskUsage}
                       isMobile={isMobile}
                     />
                   </div>
 
-                  <div className="ov-mid">
-                    <ThroughputCard
-                      status={status}
-                      up={history.series.netUp}
-                      down={history.series.netDown}
-                      labels={history.labels}
-                      isMobile={isMobile}
-                    />
-                    <ConnectionsCard
-                      status={status}
-                      tcp={history.series.tcpCount}
-                      udp={history.series.udpCount}
-                      labels={history.labels}
-                      isMobile={isMobile}
-                    />
-                  </div>
+                  <NetworkCard
+                    status={status}
+                    up={history.series.netUp}
+                    down={history.series.netDown}
+                    labels={history.labels}
+                    isMobile={isMobile}
+                    range={historyRange}
+                    onRangeChange={changeHistoryRange}
+                  />
 
                   <SystemStrip
                     status={status}

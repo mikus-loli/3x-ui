@@ -18,7 +18,6 @@ describe('OverviewActionBar update tag', () => {
         status={new Status()}
         isMobile={false}
         accessLogEnable={false}
-        panelVersion="v3.10.1"
         latestVersion="v3.10.2"
         updateAvailable
         onStopXray={noop}

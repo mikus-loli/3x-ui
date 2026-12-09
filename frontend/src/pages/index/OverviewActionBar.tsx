@@ -4,7 +4,6 @@ import { Button, Dropdown, Modal, Tag, Tooltip } from 'antd';
 import type { MenuProps } from 'antd';
 import {
   ApiOutlined,
-  ArrowUpOutlined,
   AreaChartOutlined,
   BarsOutlined,
   CloudDownloadOutlined,
@@ -20,17 +19,13 @@ import {
 import { formatPanelVersion } from '@/lib/panel-version';
 import { activateOnKey } from '@/utils/a11y';
 import type { Status } from '@/models/status';
-import OverviewRangeSelect, { type OverviewRange } from './OverviewRangeSelect';
 
 interface OverviewActionBarProps {
   status: Status;
   isMobile: boolean;
   accessLogEnable: boolean;
-  panelVersion: string;
   latestVersion: string;
   updateAvailable: boolean;
-  historyRange: OverviewRange;
-  onHistoryRangeChange: (range: OverviewRange) => void;
   onStopXray: () => void | Promise<void>;
   onRestartXray: () => void;
   onOpenLogs: () => void;
@@ -65,11 +60,8 @@ export default function OverviewActionBar({
   status,
   isMobile,
   accessLogEnable,
-  panelVersion,
   latestVersion,
   updateAvailable,
-  historyRange,
-  onHistoryRangeChange,
   onStopXray,
   onRestartXray,
   onOpenLogs,
@@ -218,13 +210,7 @@ export default function OverviewActionBar({
         >
           {`${t('update')} ${formatPanelVersion(latestVersion)}`}
         </Tag>
-      ) : (
-        <Tooltip title={t('pages.index.updatePanel')}>
-          <button type="button" className="ov-panel-version ov-mono" onClick={onOpenPanelUpdate}>
-            {formatPanelVersion(panelVersion)}
-          </button>
-        </Tooltip>
-      )}
+      ) : null}
 
       <div className="ov-bar-actions">
         <Tooltip title={primaryAction.hint}>
@@ -249,18 +235,15 @@ export default function OverviewActionBar({
           </Button>
         </Dropdown>
         <span className="ov-bar-sep" />
-        <div className="ov-bar-range">
-          <Button
-            type="text"
-            size={size}
-            icon={<ArrowUpOutlined aria-hidden />}
-            aria-label={t('pages.index.xrayMetricsTitle')}
-            onClick={onOpenXrayMetrics}
-          >
-            {isMobile ? undefined : t('pages.index.xrayMetricsTitle')}
-          </Button>
-          <OverviewRangeSelect value={historyRange} onChange={onHistoryRangeChange} />
-        </div>
+        <Button
+          type="text"
+          size={size}
+          icon={<AreaChartOutlined aria-hidden />}
+          aria-label={t('pages.index.xrayMetricsTitle')}
+          onClick={onOpenXrayMetrics}
+        >
+          {isMobile ? undefined : t('pages.index.xrayMetricsTitle')}
+        </Button>
       </div>
     </div>
   );

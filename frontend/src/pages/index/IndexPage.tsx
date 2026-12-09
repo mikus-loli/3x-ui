@@ -120,11 +120,6 @@ export default function IndexPage() {
     });
   }, []);
 
-  const displayVersion = useMemo(
-    () => window.X_UI_CUR_VER || panelUpdateInfo.currentVersion || '?',
-    [panelUpdateInfo.currentVersion],
-  );
-
   const setBusy = useCallback(({ busy, tip }: { busy: boolean; tip?: string }) => {
     setLoading(busy);
     if (tip) setLoadingTip(tip);
@@ -227,7 +222,6 @@ export default function IndexPage() {
                     status={status}
                     isMobile={isMobile}
                     accessLogEnable={accessLogEnable}
-                    panelVersion={displayVersion}
                     latestVersion={panelUpdateInfo.latestVersion}
                     updateAvailable={panelUpdateInfo.updateAvailable}
                     onStopXray={stopXray}

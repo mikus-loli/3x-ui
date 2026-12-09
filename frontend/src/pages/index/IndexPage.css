@@ -127,13 +127,32 @@
   word-break: break-word;
 }
 
-.ov-bar-tools {
+.ov-bar-actions {
   margin-inline-start: auto;
   display: flex;
   align-items: center;
   gap: 4px;
   flex-wrap: wrap;
   justify-content: flex-end;
+}
+
+.ov-bar-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--ov-line);
+  margin-inline: 4px;
+  flex: none;
+}
+
+@media (max-width: 640px) {
+  .ov-bar-actions {
+    margin-inline-start: 0;
+    width: 100%;
+  }
+
+  .ov-bar-sep {
+    display: none;
+  }
 }
 
 .ov-health {

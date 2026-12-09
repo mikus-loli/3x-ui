@@ -22,11 +22,8 @@ function renderBar(
       status={status}
       isMobile={false}
       accessLogEnable={false}
-      panelVersion="v3.10.1"
       latestVersion="v3.10.1"
       updateAvailable={false}
-      historyRange={2}
-      onHistoryRangeChange={() => undefined}
       onStopXray={onStopXray}
       onRestartXray={onRestartXray}
       onOpenLogs={noop}

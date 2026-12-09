@@ -5305,6 +5305,10 @@ export const SCHEMAS: Record<string, unknown> = {
         "example": true,
         "type": "boolean"
       },
+      "groupName": {
+        "example": "HK",
+        "type": "string"
+      },
       "guid": {
         "description": "Guid is the remote panel's stable self-identifier (its panelGuid),\nlearned from each heartbeat. It is the globally stable node identity used\nto attribute online clients/inbounds to the physical node across a chain\nof nodes (#4983); panel-local autoincrement ids don't survive a hop.\nObserved-state only — never user-edited.",
         "type": "string"
@@ -5473,6 +5477,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "depletedCount",
       "disabledCount",
       "enable",
+      "groupName",
       "guid",
       "id",
       "inboundCount",
@@ -5700,6 +5705,9 @@ export const SCHEMAS: Record<string, unknown> = {
       "enable": {
         "type": "boolean"
       },
+      "groupName": {
+        "type": "string"
+      },
       "id": {
         "type": "integer"
       },
@@ -5755,6 +5763,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "allowPrivateAddress",
       "basePath",
       "enable",
+      "groupName",
       "id",
       "inboundSyncMode",
       "inboundTags",
@@ -6101,6 +6110,10 @@ export const SCHEMAS: Record<string, unknown> = {
         "example": true,
         "type": "boolean"
       },
+      "groupName": {
+        "example": "HK",
+        "type": "string"
+      },
       "guid": {
         "example": "node-guid",
         "type": "string"
@@ -6269,6 +6282,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "depletedCount",
       "disabledCount",
       "enable",
+      "groupName",
       "guid",
       "hasApiToken",
       "id",

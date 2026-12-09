@@ -1352,7 +1352,8 @@
         "updateResult": "Pembaruan dipicu pada {ok} node, {failed} gagal",
         "updateNoneEligible": "Pilih minimal satu node online dan aktif",
         "saveMtls": "Simpan mTLS node",
-        "reloadMtls": "Reload master mTLS credential"
+        "reloadMtls": "Reload master mTLS credential",
+        "groups": "Grup node diperbarui"
       },
       "tlsVerifyMode": "Verifikasi TLS",
       "tlsVerifyModeHint": "Cara panel memvalidasi sertifikat HTTPS node. Pin atau Lewati untuk sertifikat self-signed (hanya node https).",
@@ -1412,6 +1413,24 @@
         "apiAddress": "Panel API address",
         "target": "Target",
         "testIntro": "Test the connection before saving. The wizard saves only after the test succeeds."
+      },
+      "groupName": "Grup",
+      "groupNamePlaceholder": "Nama grup (opsional)",
+      "groups": {
+        "all": "Semua grup",
+        "ungrouped": "Tanpa grup",
+        "manage": "Kelola grup",
+        "title": "Grup node",
+        "empty": "Belum ada grup. Tetapkan grup saat menambah atau mengedit node.",
+        "count": "{count} node",
+        "rename": "Ganti nama grup",
+        "name": "Nama grup",
+        "delete": "Hapus grup",
+        "deleteConfirm": "Hapus grup \"{name}\"? Node di dalamnya menjadi tanpa grup.",
+        "duplicate": "Grup dengan nama ini sudah ada",
+        "tooLong": "Nama grup maksimal 64 karakter",
+        "failed": "Gagal memperbarui grup node",
+        "save": "Simpan nama grup"
       }
     },
     "settings": {

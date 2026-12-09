@@ -1479,7 +1479,8 @@
         "updateResult": "Aktualizácia spustená na serveroch: {ok}, neúspešné: {failed}",
         "updateNoneEligible": "Vyberte aspoň jeden dostupný a zapnutý server",
         "saveMtls": "Uložiť mTLS servera",
-        "reloadMtls": "Znova načítať prihlasovací údaj mTLS hlavného panelu"
+        "reloadMtls": "Znova načítať prihlasovací údaj mTLS hlavného panelu",
+        "groups": "Skupiny uzlov boli aktualizované"
       },
       "tlsVerifyMode": "Overovanie TLS",
       "tlsVerifyModeHint": "Spôsob overenia certifikátu HTTPS vzdialeného servera. Pri certifikáte podpísanom sebou samým použite pevný odtlačok alebo vynechanie overenia (iba servery HTTPS).",
@@ -1539,6 +1540,24 @@
         "apiAddress": "Panel API address",
         "target": "Target",
         "testIntro": "Test the connection before saving. The wizard saves only after the test succeeds."
+      },
+      "groupName": "Skupina",
+      "groupNamePlaceholder": "Názov skupiny (voliteľné)",
+      "groups": {
+        "all": "Všetky skupiny",
+        "ungrouped": "Bez skupiny",
+        "manage": "Spravovať skupiny",
+        "title": "Skupiny uzlov",
+        "empty": "Zatiaľ neexistujú skupiny. Priraďte ju pri pridávaní alebo úprave uzla.",
+        "count": "{count} uzlov",
+        "rename": "Premenovať skupinu",
+        "name": "Názov skupiny",
+        "delete": "Odstrániť skupinu",
+        "deleteConfirm": "Odstrániť skupinu „{name}“? Jej uzly zostanú bez skupiny.",
+        "duplicate": "Skupina s týmto názvom už existuje",
+        "tooLong": "Názov skupiny môže mať najviac 64 znakov",
+        "failed": "Skupiny uzlov sa nepodarilo aktualizovať",
+        "save": "Uložiť názov skupiny"
       }
     },
     "settings": {

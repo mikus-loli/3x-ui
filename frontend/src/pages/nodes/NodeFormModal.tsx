@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { CopyOutlined, ReloadOutlined } from '@ant-design/icons';
 import {
   Alert,
+  AutoComplete,
   Button,
   Checkbox,
   Col,
@@ -47,6 +48,7 @@ interface NodeFormModalProps {
   testConnection: (payload: Partial<NodeRecord>) => Promise<Msg<ProbeResult>>;
   fetchFingerprint: (payload: Partial<NodeRecord>) => Promise<Msg<string>>;
   fetchInbounds: (payload: Partial<NodeRecord>) => Promise<Msg<RemoteInboundOption[]>>;
+  groupOptions?: string[];
   save: (payload: Partial<NodeRecord>) => Promise<Msg<unknown>>;
   onOpenChange: (open: boolean) => void;
 }
@@ -56,6 +58,7 @@ function initialFormValues(node: NodeRecord | null): NodeFormValues {
     id: 0,
     name: '',
     remark: '',
+    groupName: '',
     scheme: 'https',
     address: '',
     port: 2053,
@@ -144,6 +147,7 @@ function NodeFormSession({
   testConnection,
   fetchFingerprint,
   fetchInbounds,
+  groupOptions = [],
   save,
   onOpenChange,
 }: NodeFormModalProps) {
@@ -257,6 +261,7 @@ function NodeFormSession({
       id: values.id || 0,
       name: values.name.trim(),
       remark: values.remark?.trim() || '',
+      groupName: values.groupName?.trim() || '',
       scheme: values.scheme,
       address: values.address.trim(),
       port: values.port,
@@ -448,6 +453,20 @@ function NodeFormSession({
     </div>
   );
 
+  const groupField = (
+    <FormField
+      label={t('pages.nodes.groupName')}
+      name="groupName"
+      rules={{ validate: rhfZodValidate(NodeFormSchema.shape.groupName) }}
+    >
+      <AutoComplete
+        allowClear
+        options={groupOptions.map((value) => ({ value }))}
+        placeholder={t('pages.nodes.groupNamePlaceholder')}
+      />
+    </FormField>
+  );
+
   const editFields = (
     <>
       <Row gutter={16}>
@@ -466,6 +485,7 @@ function NodeFormSession({
           </FormField>
         </Col>
       </Row>
+      {groupField}
 
       <Row gutter={16}>
         <Col xs={24} md={6}>
@@ -839,6 +859,7 @@ function NodeFormSession({
               </FormField>
             </Col>
           </Row>
+          {groupField}
 
           {apiUrl && (
             <div className="node-wizard-target">

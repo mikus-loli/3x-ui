@@ -5331,6 +5331,10 @@
             "example": true,
             "type": "boolean"
           },
+          "groupName": {
+            "example": "HK",
+            "type": "string"
+          },
           "guid": {
             "description": "Guid is the remote panel's stable self-identifier (its panelGuid),\nlearned from each heartbeat. It is the globally stable node identity used\nto attribute online clients/inbounds to the physical node across a chain\nof nodes (#4983); panel-local autoincrement ids don't survive a hop.\nObserved-state only — never user-edited.",
             "type": "string"
@@ -5499,6 +5503,7 @@
           "depletedCount",
           "disabledCount",
           "enable",
+          "groupName",
           "guid",
           "id",
           "inboundCount",
@@ -5726,6 +5731,9 @@
           "enable": {
             "type": "boolean"
           },
+          "groupName": {
+            "type": "string"
+          },
           "id": {
             "type": "integer"
           },
@@ -5781,6 +5789,7 @@
           "allowPrivateAddress",
           "basePath",
           "enable",
+          "groupName",
           "id",
           "inboundSyncMode",
           "inboundTags",
@@ -6127,6 +6136,10 @@
             "example": true,
             "type": "boolean"
           },
+          "groupName": {
+            "example": "HK",
+            "type": "string"
+          },
           "guid": {
             "example": "node-guid",
             "type": "string"
@@ -6295,6 +6308,7 @@
           "depletedCount",
           "disabledCount",
           "enable",
+          "groupName",
           "guid",
           "hasApiToken",
           "id",
@@ -10738,6 +10752,225 @@
         ],
         "summary": "Stream a full database backup as an attachment: the SQLite .db file on SQLite panels, or a pg_dump custom-format archive (.dump) on PostgreSQL panels. Use as a manual backup.",
         "operationId": "get_panel_api_server_getDb",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/server/backupSettings": {
+      "get": {
+        "tags": [
+          "Server"
+        ],
+        "summary": "Return the scheduled-backup settings: whether it is enabled, the interval in hours, how many copies to keep, and whether the current storage engine supports it.",
+        "operationId": "get_panel_api_server_backupSettings",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": {
+                    "enabled": true,
+                    "intervalHours": 24,
+                    "keep": 7,
+                    "supported": true,
+                    "lastBackupAt": 1735000000
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Server"
+        ],
+        "summary": "Update the scheduled-backup settings (form or JSON body). Saving restarts the backup schedule with the new interval.",
+        "operationId": "post_panel_api_server_backupSettings",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                    "description": "Create a backup automatically while the panel runs."
+                  },
+                  "intervalHours": {
+                    "type": "integer",
+                    "description": "Hours between automatic backups."
+                  },
+                  "keep": {
+                    "type": "integer",
+                    "description": "How many backups to keep; the oldest are pruned after each new one."
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "intervalHours",
+                  "keep"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/server/backupList": {
+      "get": {
+        "tags": [
+          "Server"
+        ],
+        "summary": "List database backups stored in the backup folder, newest first.",
+        "operationId": "get_panel_api_server_backupList",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": [
+                    {
+                      "name": "x-ui-20250801-031500.db",
+                      "size": 1843200,
+                      "createdAt": 1735000000
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/server/backupDownload": {
+      "get": {
+        "tags": [
+          "Server"
+        ],
+        "summary": "Download one stored backup by file name. Only backup .db files are served.",
+        "operationId": "get_panel_api_server_backupDownload",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "description": "Backup file name, as returned by backupList.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/server/backupDelete": {
+      "delete": {
+        "tags": [
+          "Server"
+        ],
+        "summary": "Delete one stored backup by file name.",
+        "operationId": "delete_panel_api_server_backupDelete",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "description": "Backup file name, as returned by backupList.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful response",
@@ -17227,6 +17460,7 @@
                       "depletedCount": 1,
                       "disabledCount": 2,
                       "enable": true,
+                      "groupName": "HK",
                       "guid": "node-guid",
                       "hasApiToken": true,
                       "heartbeatAgeMillis": 1250,
@@ -17267,6 +17501,58 @@
                       "xrayVersion": "25.10.31"
                     }
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/nodes/groups": {
+      "post": {
+        "tags": [
+          "Nodes"
+        ],
+        "summary": "Assign one display group to many nodes at once. An empty group clears the assignment; grouping never changes node configuration.",
+        "operationId": "post_panel_api_nodes_groups",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {
+                "ids": [
+                  1,
+                  2
+                ],
+                "group": "HK"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "msg": "",
+                  "obj": null
                 }
               }
             }
@@ -17500,6 +17786,7 @@
                     "depletedCount": 1,
                     "disabledCount": 2,
                     "enable": true,
+                    "groupName": "HK",
                     "guid": "node-guid",
                     "hasApiToken": true,
                     "heartbeatAgeMillis": 1250,
@@ -17611,6 +17898,7 @@
               "example": {
                 "name": "de-fra-1",
                 "remark": "",
+                "groupName": "HK",
                 "scheme": "https",
                 "address": "node1.example.com",
                 "port": 2053,
@@ -17657,6 +17945,7 @@
                     "depletedCount": 1,
                     "disabledCount": 2,
                     "enable": true,
+                    "groupName": "HK",
                     "guid": "node-guid",
                     "hasApiToken": true,
                     "heartbeatAgeMillis": 1250,
@@ -17731,6 +18020,7 @@
               "example": {
                 "name": "de-fra-1",
                 "remark": "",
+                "groupName": "HK",
                 "scheme": "https",
                 "address": "node1.example.com",
                 "port": 2053,
@@ -23528,6 +23818,7 @@
                   "depletedCount": 1,
                   "disabledCount": 2,
                   "enable": true,
+                  "groupName": "HK",
                   "guid": "node-guid",
                   "hasApiToken": true,
                   "heartbeatAgeMillis": 1250,

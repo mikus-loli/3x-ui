@@ -1352,7 +1352,8 @@
         "updateResult": "Обновление запущено на {ok} узлах, {failed} не удалось",
         "updateNoneEligible": "Выберите хотя бы один включённый узел в сети",
         "saveMtls": "Сохранить mTLS узла",
-        "reloadMtls": "Reload master mTLS credential"
+        "reloadMtls": "Reload master mTLS credential",
+        "groups": "Группы узлов обновлены"
       },
       "tlsVerifyMode": "Проверка TLS",
       "tlsVerifyModeHint": "Как панель проверяет HTTPS-сертификат узла. Закрепление или Пропуск — для самоподписанных сертификатов (только https-узлы).",
@@ -1412,6 +1413,24 @@
         "apiAddress": "Panel API address",
         "target": "Target",
         "testIntro": "Test the connection before saving. The wizard saves only after the test succeeds."
+      },
+      "groupName": "Группа",
+      "groupNamePlaceholder": "Название группы (необязательно)",
+      "groups": {
+        "all": "Все группы",
+        "ungrouped": "Без группы",
+        "manage": "Управление группами",
+        "title": "Группы узлов",
+        "empty": "Групп пока нет. Назначьте её при добавлении или редактировании узла.",
+        "count": "{count} узлов",
+        "rename": "Переименовать группу",
+        "name": "Название группы",
+        "delete": "Удалить группу",
+        "deleteConfirm": "Удалить группу «{name}»? Её узлы станут без группы.",
+        "duplicate": "Группа с таким названием уже существует",
+        "tooLong": "Название группы не должно превышать 64 символа",
+        "failed": "Не удалось обновить группы узлов",
+        "save": "Сохранить название"
       }
     },
     "settings": {

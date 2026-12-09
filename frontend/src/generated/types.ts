@@ -1253,6 +1253,7 @@ export interface Node {
   depletedCount: number;
   disabledCount: number;
   enable: boolean;
+  groupName: string;
   guid: string;
   id: number;
   inboundCount: number;
@@ -1336,6 +1337,7 @@ export interface NodeMutationRequest {
   basePath: string;
   clearApiToken?: boolean;
   enable: boolean;
+  groupName: string;
   id: number;
   inboundSyncMode: string;
   inboundTags: string[];
@@ -1418,6 +1420,7 @@ export interface NodeView {
   depletedCount: number;
   disabledCount: number;
   enable: boolean;
+  groupName: string;
   guid: string;
   hasApiToken: boolean;
   heartbeatAgeMillis?: number | null;

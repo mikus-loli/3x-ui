@@ -76,6 +76,7 @@ export default function NodesPage() {
     update,
     remove,
     setEnable,
+    setGroups,
     testConnection,
     fetchFingerprint,
     fetchInbounds,
@@ -272,6 +273,27 @@ export default function NodesPage() {
     [setEnable],
   );
 
+  const onAssignGroups = useCallback(
+    async (ids: number[], group: string) => {
+      const msg = await setGroups(ids, group);
+      if (msg?.success) {
+        messageApi.success(t('pages.nodes.toasts.groups'));
+        return true;
+      }
+      messageApi.error(msg?.msg || t('pages.nodes.groups.failed'));
+      return false;
+    },
+    [setGroups, messageApi, t],
+  );
+
+  const groupOptions = useMemo(
+    () =>
+      [...new Set(nodes.filter((node) => !node.transitive).map((node) => node.groupName))]
+        .filter((name): name is string => !!name)
+        .sort((a, b) => a.localeCompare(b)),
+    [nodes],
+  );
+
   const devRef = useRef(false);
 
   const runUpdate = useCallback(
@@ -403,6 +425,7 @@ export default function NodesPage() {
                         restartingIds={restartingIds}
                         onMove={onMove}
                         movingNode={movingNode}
+                        onAssignGroups={onAssignGroups}
                       />
                     </Col>
                   </Row>
@@ -419,6 +442,7 @@ export default function NodesPage() {
           testConnection={testConnection}
           fetchFingerprint={fetchFingerprint}
           fetchInbounds={fetchInbounds}
+          groupOptions={groupOptions}
           save={onSave}
           onOpenChange={setFormOpen}
         />

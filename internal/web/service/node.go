@@ -17,6 +17,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/crypto/nodetoken"
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
@@ -320,9 +321,56 @@ func normalizeBasePath(p string) string {
 	return p
 }
 
+const maxNodeGroupNameLen = 64
+
+func normalizeNodeGroupName(name string) (string, error) {
+	group := strings.TrimSpace(name)
+	if utf8.RuneCountInString(group) > maxNodeGroupNameLen {
+		return "", common.NewError("node group name must be at most 64 characters")
+	}
+	return group, nil
+}
+
+// SetNodeGroups assigns one group to every listed node; an empty group clears it.
+func (s *NodeService) SetNodeGroups(req *NodeGroupAssignment) error {
+	group, err := normalizeNodeGroupName(req.Group)
+	if err != nil {
+		return err
+	}
+	if len(req.Ids) == 0 {
+		return common.NewError("at least one node id is required")
+	}
+	seen := make(map[int]struct{}, len(req.Ids))
+	ids := make([]int, 0, len(req.Ids))
+	for _, id := range req.Ids {
+		if id <= 0 {
+			return common.NewError("node id must be positive")
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
+	}
+	db := database.GetDB()
+	var existing int64
+	if err := db.Model(&model.Node{}).Where("id IN ?", ids).Count(&existing).Error; err != nil {
+		return err
+	}
+	if int(existing) != len(ids) {
+		return common.NewError("node not found")
+	}
+	return db.Model(&model.Node{}).Where("id IN ?", ids).Update("group_name", group).Error
+}
+
 func (s *NodeService) normalize(n *model.Node) error {
 	n.Name = strings.TrimSpace(n.Name)
 	n.ApiToken = strings.TrimSpace(n.ApiToken)
+	group, err := normalizeNodeGroupName(n.GroupName)
+	if err != nil {
+		return err
+	}
+	n.GroupName = group
 	if n.Name == "" {
 		return common.NewError("node name is required")
 	}
@@ -477,6 +525,7 @@ func (s *NodeService) Update(id int, in *model.Node) error {
 		"inbound_sync_mode":     in.InboundSyncMode,
 		"inbound_tags":          string(inboundTagsJSON),
 		"outbound_tag":          in.OutboundTag,
+		"group_name":            in.GroupName,
 	}
 	if nodeSelectionGrew(existing, in) {
 		updates["inbounds_adopted_at"] = 0
@@ -535,6 +584,7 @@ func (s *NodeService) UpdateFromRequest(id int, req *NodeMutationRequest) error 
 		"inbound_sync_mode":     in.InboundSyncMode,
 		"inbound_tags":          string(inboundTagsJSON),
 		"outbound_tag":          in.OutboundTag,
+		"group_name":            in.GroupName,
 	}
 	if nodeSelectionGrew(existing, in) {
 		updates["inbounds_adopted_at"] = 0

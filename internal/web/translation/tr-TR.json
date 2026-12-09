@@ -1352,7 +1352,8 @@
         "updateResult": "{ok} düğümde güncelleme başlatıldı, {failed} başarısız",
         "updateNoneEligible": "En az bir çevrimiçi ve etkin düğüm seçin",
         "saveMtls": "Düğüm mTLS kaydet",
-        "reloadMtls": "Ana mTLS kimlik bilgilerini yeniden yükle"
+        "reloadMtls": "Ana mTLS kimlik bilgilerini yeniden yükle",
+        "groups": "Düğüm grupları güncellendi"
       },
       "tlsVerifyMode": "TLS Doğrulaması",
       "tlsVerifyModeHint": "Panelin düğümün HTTPS sertifikasını nasıl doğrulayacağını belirler. Sabitle veya Atla, kendinden imzalı sertifikalar içindir (yalnızca https düğümleri).",
@@ -1412,6 +1413,24 @@
         "apiAddress": "Panel API address",
         "target": "Target",
         "testIntro": "Test the connection before saving. The wizard saves only after the test succeeds."
+      },
+      "groupName": "Grup",
+      "groupNamePlaceholder": "Grup adı (isteğe bağlı)",
+      "groups": {
+        "all": "Tüm gruplar",
+        "ungrouped": "Gruplanmamış",
+        "manage": "Grupları yönet",
+        "title": "Düğüm grupları",
+        "empty": "Henüz grup yok. Düğüm eklerken veya düzenlerken bir grup atayın.",
+        "count": "{count} düğüm",
+        "rename": "Grubu yeniden adlandır",
+        "name": "Grup adı",
+        "delete": "Grubu sil",
+        "deleteConfirm": "\"{name}\" grubu silinsin mi? Düğümleri gruplanmamış olur.",
+        "duplicate": "Bu ada sahip bir grup zaten var",
+        "tooLong": "Grup adı en fazla 64 karakter olabilir",
+        "failed": "Düğüm grupları güncellenemedi",
+        "save": "Grup adını kaydet"
       }
     },
     "settings": {

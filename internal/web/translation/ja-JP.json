@@ -1352,7 +1352,8 @@
         "updateResult": "{ok} 個のノードで更新を開始、{failed} 個失敗",
         "updateNoneEligible": "オンラインで有効なノードを少なくとも1つ選択してください",
         "saveMtls": "ノード mTLS を保存",
-        "reloadMtls": "Reload master mTLS credential"
+        "reloadMtls": "Reload master mTLS credential",
+        "groups": "ノードのグループを更新しました"
       },
       "tlsVerifyMode": "TLS 検証",
       "tlsVerifyModeHint": "パネルがノードの HTTPS 証明書を検証する方法。ピン留めやスキップは自己署名証明書向け（https ノードのみ）。",
@@ -1412,6 +1413,24 @@
         "apiAddress": "Panel API address",
         "target": "Target",
         "testIntro": "Test the connection before saving. The wizard saves only after the test succeeds."
+      },
+      "groupName": "グループ",
+      "groupNamePlaceholder": "グループ名（任意）",
+      "groups": {
+        "all": "すべてのグループ",
+        "ungrouped": "未分類",
+        "manage": "グループ管理",
+        "title": "ノードグループ",
+        "empty": "グループはまだありません。ノードの追加・編集時に指定できます。",
+        "count": "{count} 件のノード",
+        "rename": "グループ名を変更",
+        "name": "グループ名",
+        "delete": "グループを削除",
+        "deleteConfirm": "グループ「{name}」を削除しますか？所属ノードは未分類になります。",
+        "duplicate": "同じ名前のグループが既にあります",
+        "tooLong": "グループ名は 64 文字以内で入力してください",
+        "failed": "ノードグループの更新に失敗しました",
+        "save": "グループ名を保存"
       }
     },
     "settings": {

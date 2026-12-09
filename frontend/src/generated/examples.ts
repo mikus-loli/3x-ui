@@ -1470,6 +1470,7 @@ export const EXAMPLES: Record<string, unknown> = {
     "depletedCount": 1,
     "disabledCount": 3,
     "enable": true,
+    "groupName": "HK",
     "guid": "",
     "id": 1,
     "inboundCount": 5,
@@ -1560,6 +1561,7 @@ export const EXAMPLES: Record<string, unknown> = {
     "basePath": "",
     "clearApiToken": false,
     "enable": false,
+    "groupName": "",
     "id": 0,
     "inboundSyncMode": "all",
     "inboundTags": [
@@ -1694,6 +1696,7 @@ export const EXAMPLES: Record<string, unknown> = {
     "depletedCount": 1,
     "disabledCount": 2,
     "enable": true,
+    "groupName": "HK",
     "guid": "node-guid",
     "hasApiToken": true,
     "heartbeatAgeMillis": 1250,

@@ -95,6 +95,18 @@
 .node-name > span {
   font-weight: 500;
 }
+.node-name .node-group-tag {
+  align-self: flex-start;
+  max-width: 100%;
+  margin: 2px 0;
+}
+.node-group-rename {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
 .nodes-table small {
   color: var(--ant-color-text-secondary);
   font-size: var(--ant-font-size-sm, 12px);

@@ -1352,7 +1352,8 @@
         "updateResult": "Actualización iniciada en {ok} nodo(s), {failed} fallaron",
         "updateNoneEligible": "Selecciona al menos un nodo en línea y habilitado",
         "saveMtls": "Guardar mTLS del nodo",
-        "reloadMtls": "Reload master mTLS credential"
+        "reloadMtls": "Reload master mTLS credential",
+        "groups": "Grupos de nodos actualizados"
       },
       "tlsVerifyMode": "Verificación TLS",
       "tlsVerifyModeHint": "Cómo valida el panel el certificado HTTPS del nodo. Fijar u Omitir son para certificados autofirmados (solo nodos https).",
@@ -1412,6 +1413,24 @@
         "apiAddress": "Panel API address",
         "target": "Target",
         "testIntro": "Test the connection before saving. The wizard saves only after the test succeeds."
+      },
+      "groupName": "Grupo",
+      "groupNamePlaceholder": "Nombre del grupo (opcional)",
+      "groups": {
+        "all": "Todos los grupos",
+        "ungrouped": "Sin grupo",
+        "manage": "Gestionar grupos",
+        "title": "Grupos de nodos",
+        "empty": "Aún no hay grupos. Asigna uno al añadir o editar un nodo.",
+        "count": "{count} nodos",
+        "rename": "Renombrar grupo",
+        "name": "Nombre del grupo",
+        "delete": "Eliminar grupo",
+        "deleteConfirm": "¿Eliminar el grupo \"{name}\"? Sus nodos quedarán sin grupo.",
+        "duplicate": "Ya existe un grupo con este nombre",
+        "tooLong": "El nombre del grupo debe tener como máximo 64 caracteres",
+        "failed": "No se pudieron actualizar los grupos de nodos",
+        "save": "Guardar nombre del grupo"
       }
     },
     "settings": {

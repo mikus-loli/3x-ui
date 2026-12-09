@@ -18,6 +18,7 @@ import type { BadgeProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   ApartmentOutlined,
+  AppstoreOutlined,
   ArrowDownOutlined,
   ArrowUpOutlined,
   CheckSquareOutlined,
@@ -42,6 +43,7 @@ import {
 } from '@ant-design/icons';
 
 import NodeHistoryModal from './NodeHistoryModal';
+import NodeGroupsModal from './NodeGroupsModal';
 import { NetworkSpeedValues } from './NodeNetworkSpeed';
 import { liveTelemetry, useTelemetryClock } from './fleetTelemetry';
 import type { NodeTelemetry } from '@/generated/types';
@@ -72,9 +74,11 @@ interface NodeListProps {
   // NodesPage always wires it.
   onMove?: (node: NodeRecord, direction: NodeMoveDirection) => void;
   movingNode?: { id: number; direction: NodeMoveDirection } | null;
+  onAssignGroups?: (ids: number[], group: string) => Promise<boolean>;
 }
 
 const noRestarts: ReadonlySet<number> = new Set();
+const ungroupedValue = '__ungrouped';
 
 function isUpdateEligible(n: NodeRecord): boolean {
   return !!n.enable && n.status === 'online';
@@ -517,14 +521,33 @@ export default function NodeList({
   restartingIds = noRestarts,
   onMove,
   movingNode = null,
+  onAssignGroups,
 }: NodeListProps) {
   const { t, i18n } = useTranslation();
   const relativeTime = useRelativeTime();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
+  const [groupFilter, setGroupFilter] = useState('all');
+  const [groupsOpen, setGroupsOpen] = useState(false);
+  const [assigningGroups, setAssigningGroups] = useState(false);
   const [historyId, setHistoryId] = useState<number>();
   const [showAddress, setShowAddress] = useState(false);
   const hasNodes = nodes.length > 0;
+  const groupNames = useMemo(
+    () =>
+      [
+        ...new Set(
+          nodes.filter((node) => !node.transitive && node.groupName).map((node) => node.groupName),
+        ),
+      ]
+        .filter((name): name is string => !!name)
+        .sort((a, b) => a.localeCompare(b)),
+    [nodes],
+  );
+  const activeGroupFilter =
+    groupFilter === 'all' || groupFilter === ungroupedValue || groupNames.includes(groupFilter)
+      ? groupFilter
+      : 'all';
   const samples = useMemo(() => nodes.map((node) => node.telemetry), [nodes]);
   const now = useTelemetryClock(samples, nodesUpdatedAt);
 
@@ -536,10 +559,16 @@ export default function NodeList({
     }));
     const results: NodeRow[] = [];
     const word = search.trim().toLocaleLowerCase();
+    const matchedGroup = (node: NodeRecord) =>
+      activeGroupFilter === 'all' ||
+      (activeGroupFilter === ungroupedValue
+        ? !node.groupName
+        : node.groupName === activeGroupFilter);
     const visible = all.filter(
       ({ node }) =>
         (filter === 'all' ||
           (node.enable === false ? 'disabled' : (node.status ?? 'unknown')) === filter) &&
+        (node.transitive || matchedGroup(node)) &&
         (!word ||
           [node.name, node.remark, ...(showAddress ? [node.address] : [])].some((value) =>
             value?.toLocaleLowerCase().includes(word),
@@ -563,9 +592,13 @@ export default function NodeList({
         inserted.add(child.key);
       }
     }
-    results.push(...visible.filter((row) => row.node.transitive && !inserted.has(row.key)));
+    results.push(
+      ...visible.filter(
+        (row) => row.node.transitive && !inserted.has(row.key) && activeGroupFilter === 'all',
+      ),
+    );
     return results;
-  }, [nodes, nodesUpdatedAt, now, search, filter, showAddress]);
+  }, [nodes, nodesUpdatedAt, now, search, filter, activeGroupFilter, showAddress]);
 
   // Movement is defined over the persisted nodes only; transitive sub-nodes are
   // read-only projections that share their parent's position.
@@ -739,6 +772,11 @@ export default function NodeList({
         render: (_value, row) => (
           <div className="node-name">
             <span title={row.node.name}>{rowName(row)}</span>
+            {row.node.groupName && (
+              <Tag color="blue" className="node-group-tag">
+                {row.node.groupName}
+              </Tag>
+            )}
             <small title={row.node.remark}>{row.node.remark}</small>
           </div>
         ),
@@ -937,6 +975,22 @@ export default function NodeList({
     { value: 'unknown', label: t('pages.nodes.statusValues.unknown') },
   ];
 
+  const groupOptions = [
+    { value: 'all', label: t('pages.nodes.groups.all') },
+    { value: ungroupedValue, label: t('pages.nodes.groups.ungrouped') },
+    ...groupNames.map((name) => ({ value: name, label: name })),
+  ];
+
+  const assignGroups = async (ids: number[], group: string) => {
+    if (!onAssignGroups) return false;
+    setAssigningGroups(true);
+    try {
+      return await onAssignGroups(ids, group);
+    } finally {
+      setAssigningGroups(false);
+    }
+  };
+
   const toolbar = (
     <div className="card-toolbar">
       <Button type="primary" icon={<PlusOutlined aria-hidden />} onClick={onAdd}>
@@ -964,6 +1018,18 @@ export default function NodeList({
             value={filter}
             onChange={setFilter}
           />
+          <Select
+            className="nodes-group-filter"
+            aria-label={t('pages.nodes.groupName')}
+            options={groupOptions}
+            value={activeGroupFilter}
+            onChange={setGroupFilter}
+          />
+          {onAssignGroups && (
+            <Button icon={<AppstoreOutlined aria-hidden />} onClick={() => setGroupsOpen(true)}>
+              {t('pages.nodes.groups.manage')}
+            </Button>
+          )}
           {selectable && selectableIds.length > 0 && (
             <Button
               icon={
@@ -1040,6 +1106,13 @@ export default function NodeList({
             />
           )
         }
+      />
+      <NodeGroupsModal
+        open={groupsOpen}
+        nodes={nodes}
+        saving={assigningGroups}
+        onClose={() => setGroupsOpen(false)}
+        onAssign={assignGroups}
       />
     </section>
   );

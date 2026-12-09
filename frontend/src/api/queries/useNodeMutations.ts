@@ -8,6 +8,8 @@ import { ProbeResultSchema, type ProbeResult } from '@/schemas/node';
 
 export type { ProbeResult };
 
+export type NodeMoveDirection = 'up' | 'down';
+
 export interface NodeUpdateResult {
   id: number;
   name?: string;
@@ -83,6 +85,14 @@ export function useNodeMutations() {
     },
   });
 
+  const moveMut = useMutation({
+    mutationFn: ({ id, direction }: { id: number; direction: NodeMoveDirection }) =>
+      HttpUtil.post(`/panel/api/nodes/${id}/move`, { direction }),
+    onSuccess: (msg) => {
+      if (msg?.success) invalidate();
+    },
+  });
+
   const restartMut = useMutation({
     mutationFn: ({ id, target }: { id: number; target: 'xray' | 'panel' }) =>
       HttpUtil.post(
@@ -106,6 +116,7 @@ export function useNodeMutations() {
     setEnable: (id: number, enable: boolean) => setEnableMut.mutateAsync({ id, enable }),
     probe: (id: number) => probeMut.mutateAsync(id),
     restart: (id: number, target: 'xray' | 'panel') => restartMut.mutateAsync({ id, target }),
+    move: (id: number, direction: NodeMoveDirection) => moveMut.mutateAsync({ id, direction }),
     updatePanels: (ids: number[], dev: boolean): Promise<Msg<NodeUpdateResult[]>> =>
       updatePanelsMut.mutateAsync({ ids, dev }),
     testConnection: async (payload: Partial<NodeRecord>): Promise<Msg<ProbeResult>> => {

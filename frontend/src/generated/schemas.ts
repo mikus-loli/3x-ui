@@ -5401,6 +5401,11 @@ export const SCHEMAS: Record<string, unknown> = {
         "example": "https",
         "type": "string"
       },
+      "sortIndex": {
+        "description": "SortIndex is the operator's node order (0 first); legacy rows all share 0\nand fall back to id order until a move rewrites the column as 0..N-1.",
+        "example": 0,
+        "type": "integer"
+      },
       "status": {
         "description": "Heartbeat-updated fields. UpdatedAt advances on every probe even when\nthe row is otherwise unchanged so the UI's \"last seen\" tooltip is\ntruthful without us having to read LastHeartbeat separately.\nonline|offline|unknown",
         "example": "online",
@@ -5488,6 +5493,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "port",
       "remark",
       "scheme",
+      "sortIndex",
       "status",
       "tlsVerifyMode",
       "updatedAt",

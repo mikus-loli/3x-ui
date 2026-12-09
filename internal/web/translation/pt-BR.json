@@ -1412,6 +1412,15 @@
         "apiAddress": "Panel API address",
         "target": "Target",
         "testIntro": "Test the connection before saving. The wizard saves only after the test succeeds."
+      },
+      "probeHistory": {
+        "title": "Histórico de latência",
+        "empty": "Ainda não há registros de teste de velocidade",
+        "average": "Média",
+        "successRate": "Taxa de sucesso",
+        "latest": "Mais recente",
+        "failed": "Sonda falhou",
+        "error": "Erro"
       }
     },
     "settings": {

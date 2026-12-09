@@ -43,6 +43,7 @@ func (a *NodeController) initRouter(g *gin.RouterGroup) {
 	g.POST("/certFingerprint", a.certFingerprint)
 	g.POST("/inbounds", a.inbounds)
 	g.POST("/probe/:id", a.probe)
+	g.GET("/probeHistory/:id", a.probeHistory)
 	g.POST("/updatePanel", a.updatePanel)
 	g.POST("/restartXray/:id", a.restartXray)
 	g.POST("/restartPanel/:id", a.restartPanel)
@@ -367,6 +368,24 @@ func (a *NodeController) probe(c *gin.Context) {
 		return
 	}
 	jsonObj(c, patch.ToUI(probeErr == nil), nil)
+}
+
+// probeHistory returns the recent probe results retained in memory for one node.
+func (a *NodeController) probeHistory(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil || id <= 0 {
+		jsonMsg(c, "invalid node ID", err)
+		return
+	}
+	hours := 24
+	if raw := c.Query("hours"); raw != "" {
+		hours, err = strconv.Atoi(raw)
+		if err != nil || hours <= 0 {
+			jsonMsg(c, "invalid hours", errors.New("hours must be a positive integer"))
+			return
+		}
+	}
+	jsonObj(c, a.nodeService.ProbeHistory(id, hours), nil)
 }
 
 func (a *NodeController) updatePanel(c *gin.Context) {

@@ -2,7 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal, Select, Tabs } from 'antd';
-import { DashboardOutlined, DatabaseOutlined, GlobalOutlined } from '@ant-design/icons';
+import {
+  DashboardOutlined,
+  DatabaseOutlined,
+  GlobalOutlined,
+  LineChartOutlined,
+} from '@ant-design/icons';
 
 import { Sparkline } from '@/components/viz';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -13,6 +18,7 @@ import {
   loadHistoryChart,
 } from '@/lib/history-chart';
 import type { HistoryChart } from '@/lib/history-chart';
+import NodeProbeHistory from './NodeProbeHistory';
 import '../index/SystemHistoryModal.css';
 
 interface NodeHistoryModalProps {
@@ -82,6 +88,8 @@ const BUCKETS = [
   { value: 10080, label: '7d' },
 ];
 
+const PROBE_TAB = 'probe';
+
 export default function NodeHistoryModal({ node, summary, onClose }: NodeHistoryModalProps) {
   const { t } = useTranslation();
   const { isMobile } = useMediaQuery();
@@ -99,6 +107,7 @@ export default function NodeHistoryModal({ node, summary, onClose }: NodeHistory
   }
 
   const metric = useMemo(() => METRICS.find((m) => m.key === activeKey) ?? METRICS[0], [activeKey]);
+  const isProbe = activeKey === PROBE_TAB;
   const yFormatter = useMemo(() => historyValueFormatter(metric.unit, metric.key), [metric]);
   const timestampByLabel = useMemo(() => {
     const byLabel = new Map<string, number>();
@@ -114,7 +123,7 @@ export default function NodeHistoryModal({ node, summary, onClose }: NodeHistory
   );
 
   useEffect(() => {
-    if (nodeId === undefined) return undefined;
+    if (nodeId === undefined || isProbe) return undefined;
     let cancelled = false;
     const load = async () => {
       const next = await loadHistoryChart(
@@ -130,7 +139,7 @@ export default function NodeHistoryModal({ node, summary, onClose }: NodeHistory
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [nodeId, metric, bucket]);
+  }, [nodeId, metric, bucket, isProbe]);
 
   return (
     <Modal
@@ -155,49 +164,72 @@ export default function NodeHistoryModal({ node, summary, onClose }: NodeHistory
     >
       {summary}
       <Tabs
-        activeKey={metric.key}
+        activeKey={activeKey}
         onChange={(key) => {
           setActiveKey(key);
           setChart(EMPTY_HISTORY_CHART);
         }}
         size="small"
         className="history-tabs"
-        items={METRICS.map((m) => ({
-          key: m.key,
-          label: isMobile ? (
-            <span title={t(m.tab)} aria-label={t(m.tab)}>
-              {m.icon}
-            </span>
-          ) : (
-            t(m.tab)
-          ),
-        }))}
+        items={[
+          ...METRICS.map((m) => ({
+            key: m.key,
+            label: isMobile ? (
+              <span title={t(m.tab)} aria-label={t(m.tab)}>
+                {m.icon}
+              </span>
+            ) : (
+              t(m.tab)
+            ),
+          })),
+          {
+            key: PROBE_TAB,
+            label: isMobile ? (
+              <span
+                title={t('pages.nodes.probeHistory.title')}
+                aria-label={t('pages.nodes.probeHistory.title')}
+              >
+                <LineChartOutlined aria-hidden />
+              </span>
+            ) : (
+              t('pages.nodes.probeHistory.title')
+            ),
+          },
+        ]}
       />
       <div className="cpu-chart-wrap">
-        <div className="history-chart-title">{t(metric.title)}</div>
-        <Sparkline
-          data={points}
-          data2={metric.key2 ? points2 : undefined}
-          stroke2={metric.stroke2}
-          name1={metric.name1 && t(metric.name1)}
-          name2={metric.name2 && t(metric.name2)}
-          labels={labels}
-          height={260}
-          stroke={metric.stroke}
-          strokeWidth={2.2}
-          showGrid
-          showAxes
-          tickCountX={5}
-          maxPoints={points.length || 1}
-          fillOpacity={0.18}
-          markerRadius={3.2}
-          showTooltip
-          valueMin={0}
-          valueMax={metric.valueMax}
-          yFormatter={yFormatter}
-          tooltipLabelFormatter={tooltipLabelFormatter}
-          extrema={{ show: !metric.key2, formatter: yFormatter }}
-        />
+        <div className="history-chart-title">
+          {isProbe ? t('pages.nodes.probeHistory.title') : t(metric.title)}
+        </div>
+        {isProbe ? (
+          nodeId !== undefined && (
+            <NodeProbeHistory nodeId={nodeId} hours={Math.max(1, Math.ceil(bucket / 60))} />
+          )
+        ) : (
+          <Sparkline
+            data={points}
+            data2={metric.key2 ? points2 : undefined}
+            stroke2={metric.stroke2}
+            name1={metric.name1 && t(metric.name1)}
+            name2={metric.name2 && t(metric.name2)}
+            labels={labels}
+            height={260}
+            stroke={metric.stroke}
+            strokeWidth={2.2}
+            showGrid
+            showAxes
+            tickCountX={5}
+            maxPoints={points.length || 1}
+            fillOpacity={0.18}
+            markerRadius={3.2}
+            showTooltip
+            valueMin={0}
+            valueMax={metric.valueMax}
+            yFormatter={yFormatter}
+            tooltipLabelFormatter={tooltipLabelFormatter}
+            extrema={{ show: !metric.key2, formatter: yFormatter }}
+          />
+        )}
       </div>
     </Modal>
   );

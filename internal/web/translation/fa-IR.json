@@ -1412,6 +1412,15 @@
         "apiAddress": "Panel API address",
         "target": "Target",
         "testIntro": "Test the connection before saving. The wizard saves only after the test succeeds."
+      },
+      "probeHistory": {
+        "title": "تاریخچه تأخیر",
+        "empty": "هنوز سابقه تست سرعت وجود ندارد",
+        "average": "میانگین",
+        "successRate": "نرخ موفقیت",
+        "latest": "آخرین",
+        "failed": "بررسی ناموفق",
+        "error": "خطا"
       }
     },
     "settings": {

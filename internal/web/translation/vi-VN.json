@@ -1412,6 +1412,15 @@
         "apiAddress": "Panel API address",
         "target": "Target",
         "testIntro": "Test the connection before saving. The wizard saves only after the test succeeds."
+      },
+      "probeHistory": {
+        "title": "Lịch sử độ trễ",
+        "empty": "Chưa có bản ghi kiểm tra tốc độ",
+        "average": "Trung bình",
+        "successRate": "Tỷ lệ thành công",
+        "latest": "Mới nhất",
+        "failed": "Kiểm tra thất bại",
+        "error": "Lỗi"
       }
     },
     "settings": {

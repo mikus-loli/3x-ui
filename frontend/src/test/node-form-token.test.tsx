@@ -181,18 +181,21 @@ it('requires an entered token for ordinary additions and allows mTLS additions w
   expect(save.mock.calls[0]?.[0]).toMatchObject({ id: 11, apiToken: 'explicit-fixture' });
 
   const adding = openForm('Add node');
-  const token = adding.getByLabelText<HTMLInputElement>('API Token', apiTokenLabel);
+  fireEvent.change(adding.getByLabelText('Address'), { target: { value: 'new.example.test' } });
+  chooseSelectOption(adding.getByLabelText('Panel TLS').id, 'Domain certificate (ACME)');
+  fireEvent.click(adding.getByRole('button', { name: /Next/ }));
+  const token = await adding.findByLabelText<HTMLInputElement>('API Token', apiTokenLabel);
   expect(token.value).toBe('');
   fireEvent.change(adding.getByLabelText('Name'), { target: { value: 'New node' } });
-  fireEvent.change(adding.getByLabelText('Address'), { target: { value: 'new.example.test' } });
   fireEvent.change(token, { target: { value: unexpectedValue } });
-  fireEvent.click(adding.getByRole('button', { name: 'Save' }));
+  fireEvent.click(adding.getByRole('button', { name: /Next/ }));
   await screen.findByText('Name, address, port and API token are required');
   expect(probe).toHaveBeenCalledTimes(1);
   chooseSelectOption(
     adding.getByLabelText('TLS verification').id,
     'Mutual TLS (client certificate)',
   );
+  fireEvent.click(adding.getByRole('button', { name: /Next/ }));
   fireEvent.click(adding.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
   expect(save.mock.calls[1]?.[0]).toMatchObject({ id: 0, tlsVerifyMode: 'mtls' });

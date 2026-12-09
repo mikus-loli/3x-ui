@@ -29,15 +29,11 @@ import {
 } from 'antd';
 import type { ColumnsType, TableProps } from 'antd/es/table';
 import {
-  DeleteOutlined,
   DisconnectOutlined,
   DownloadOutlined,
-  EditOutlined,
   FilterOutlined,
-  InfoCircleOutlined,
   MoreOutlined,
   PlusOutlined,
-  QrcodeOutlined,
   RestOutlined,
   RetweetOutlined,
   SearchOutlined,
@@ -74,6 +70,8 @@ import {
   SPEED_TAG_CLASS_NAME,
   SPEED_TAG_STYLE,
 } from '@/components/utility/speedTagStyle';
+import ClientList from './ClientList';
+
 const ClientFormModal = lazy(() => import('./ClientFormModal'));
 const ClientInfoModal = lazy(() => import('./ClientInfoModal'));
 const ClientQrModal = lazy(() => import('./ClientQrModal'));
@@ -607,19 +605,6 @@ export default function ClientsPage() {
     [expireDiff, trafficDiff],
   );
 
-  function bucketBadgeStatus(bucket: Bucket | null): 'success' | 'warning' | 'error' | 'default' {
-    switch (bucket) {
-      case 'depleted':
-        return 'error';
-      case 'expiring':
-        return 'warning';
-      case 'active':
-        return 'success';
-      default:
-        return 'default';
-    }
-  }
-
   // The list page renders rows the server already sorted, filtered, and
   // paginated. Local filtering is gone — keep the variable name so the rest
   // of the file (table dataSource, mobile cards, select-all) doesn't need
@@ -1109,7 +1094,7 @@ export default function ClientsPage() {
           <ClientRowActions
             email={record.email}
             compact={isNarrow}
-            qrDisabled={!(record.inboundIds?.length)}
+            qrDisabled={!record.inboundIds?.length}
             onShowQr={onShowQr}
             onShowInfo={onShowInfo}
             onResetTraffic={onResetTraffic}
@@ -1818,133 +1803,25 @@ export default function ClientsPage() {
                                 />
                               </div>
                             )}
-                            {filteredClients.map((row) => {
-                              const bucket = clientBucket(row);
-                              const cardClass = ['client-card'];
-                              if (selectedRowKeys.includes(row.email))
-                                cardClass.push('is-selected');
-                              if (bucket === 'depleted' || bucket === 'expiring')
-                                cardClass.push(`is-${bucket}`);
-                              return (
-                                <div key={row.email} className={cardClass.join(' ')}>
-                                  <div className="card-head">
-                                    <Checkbox
-                                      checked={selectedRowKeys.includes(row.email)}
-                                      onChange={(e) => toggleSelect(row.email, e.target.checked)}
-                                    />
-                                    {row.enable && bucket !== 'depleted' && isOnline(row.email) ? (
-                                      <span className="online-dot" style={{ marginInlineEnd: 0 }} />
-                                    ) : (
-                                      <Badge status={bucketBadgeStatus(bucket)} />
-                                    )}
-                                    <span className="tag-name">{row.email}</span>
-                                    {bucket === 'depleted' && (
-                                      <Tag color="red" className="status-tag">
-                                        {t('depleted')}
-                                      </Tag>
-                                    )}
-                                    {bucket === 'expiring' && (
-                                      <Tag color="orange" className="status-tag">
-                                        {t('depletingSoon')}
-                                      </Tag>
-                                    )}
-                                    <div className="card-actions">
-                                      <Switch
-                                        checked={!!row.enable}
-                                        size="small"
-                                        loading={togglingEmail === row.email}
-                                        aria-label={t('pages.clients.enabled')}
-                                        onChange={(next) => onToggleEnable(row, next)}
-                                      />
-                                      <Dropdown
-                                        trigger={['click']}
-                                        placement="bottomRight"
-                                        menu={{
-                                          items: [
-                                            {
-                                              key: 'info',
-                                              label: (
-                                                <>
-                                                  <InfoCircleOutlined aria-hidden />{' '}
-                                                  {t('pages.clients.clientInfo')}
-                                                </>
-                                              ),
-                                              onClick: () => onShowInfo(row.email),
-                                            },
-                                            {
-                                              key: 'qr',
-                                              disabled: !row.inboundIds?.length,
-                                              label: (
-                                                <>
-                                                  <QrcodeOutlined aria-hidden />{' '}
-                                                  {t('pages.clients.qrCode')}
-                                                </>
-                                              ),
-                                              onClick: () => onShowQr(row.email),
-                                            },
-                                            {
-                                              key: 'reset',
-                                              label: (
-                                                <>
-                                                  <RetweetOutlined aria-hidden />{' '}
-                                                  {t('pages.inbounds.resetTraffic')}
-                                                </>
-                                              ),
-                                              onClick: () => onResetTraffic(row.email),
-                                            },
-                                            {
-                                              key: 'edit',
-                                              label: (
-                                                <>
-                                                  <EditOutlined aria-hidden /> {t('edit')}
-                                                </>
-                                              ),
-                                              onClick: () => onEdit(row.email),
-                                            },
-                                            {
-                                              key: 'delete',
-                                              danger: true,
-                                              label: (
-                                                <>
-                                                  <DeleteOutlined aria-hidden /> {t('delete')}
-                                                </>
-                                              ),
-                                              onClick: () => onDelete(row.email),
-                                            },
-                                          ],
-                                        }}
-                                      >
-                                        <Button
-                                          type="text"
-                                          size="small"
-                                          className="row-action-trigger"
-                                          icon={<MoreOutlined aria-hidden />}
-                                          aria-label={t('more')}
-                                        />
-                                      </Dropdown>
-                                    </div>
-                                  </div>
-                                  <ClientCardComment comment={row.comment} />
-                                  <ClientTrafficCell
-                                    compact
-                                    up={row.traffic?.up}
-                                    down={row.traffic?.down}
-                                    total={row.totalGB}
-                                    enabled={row.enable}
-                                    trafficDiff={trafficDiff}
-                                  />
-                                  {(() => {
-                                    const speed = clientSpeed[row.email];
-                                    if (!isActiveSpeed(speed)) return null;
-                                    return (
-                                      <div className="client-card-speed">
-                                        <ClientSpeedTag speed={speed} />
-                                      </div>
-                                    );
-                                  })()}
-                                </div>
-                              );
-                            })}
+
+                            <ClientList
+                              rows={filteredClients}
+                              bucketOf={clientBucket}
+                              selectedEmails={selectedRowKeys}
+                              onlineOf={isOnline}
+                              togglingEmail={togglingEmail}
+                              inboundsById={inboundsById}
+                              protocolColors={INBOUND_PROTOCOL_COLORS}
+                              trafficDiff={trafficDiff}
+                              clientSpeed={clientSpeed}
+                              onToggleSelect={toggleSelect}
+                              onToggleEnable={onToggleEnable}
+                              onShowInfo={onShowInfo}
+                              onShowQr={onShowQr}
+                              onResetTraffic={onResetTraffic}
+                              onEdit={onEdit}
+                              onDelete={onDelete}
+                            />
                           </div>
                         </Spin>
                       )}

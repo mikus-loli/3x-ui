@@ -137,8 +137,8 @@
   },
   "pages": {
     "login": {
-      "hello": "Hello",
-      "title": "Welcome",
+      "hello": "Welcome back",
+      "title": "Sign in",
       "loginAgain": "Your session has expired, please log in again",
       "toasts": {
         "invalidFormData": "The input data format is invalid.",

@@ -137,8 +137,8 @@
   },
   "pages": {
     "login": {
-      "hello": "你好",
-      "title": "歡迎",
+      "hello": "歡迎回來",
+      "title": "登入",
       "loginAgain": "登入時效已過，請重新登入",
       "toasts": {
         "invalidFormData": "資料格式錯誤",

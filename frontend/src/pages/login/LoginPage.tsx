@@ -27,12 +27,9 @@ import { FormProvider, useForm } from 'react-hook-form';
 import { HttpUtil, LanguageManager } from '@/utils';
 import { FormField, rhfZodValidate } from '@/components/form/rhf';
 import { setMessageInstance } from '@/utils/messageBus';
-import SponsorSlot from '@/components/sponsor/SponsorSlot';
 import { pauseAnimationsUntilLeave, themeModeKey, useTheme } from '@/hooks/useTheme';
 import { LoginFormSchema, TwoFactorCodeSchema, type LoginFormValues } from '@/schemas/login';
 import './LoginPage.css';
-
-const HEADLINE_INTERVAL_MS = 2000;
 
 type LoginForm = LoginFormValues;
 
@@ -49,21 +46,12 @@ export default function LoginPage() {
 
   const [fetched, setFetched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [serverError, setServerError] = useState('');
   const [twoFactorEnable, setTwoFactorEnable] = useState(false);
-  const [headlineIndex, setHeadlineIndex] = useState(0);
   const methods = useForm<LoginForm>({
     defaultValues: { username: '', password: '', twoFactorCode: '' },
   });
   const [lang, setLang] = useState<string>(() => LanguageManager.getLanguage());
-
-  const headlineWords = useMemo(() => [t('pages.login.hello'), t('pages.login.title')], [t]);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setHeadlineIndex((i) => (i + 1) % headlineWords.length);
-    }, HEADLINE_INTERVAL_MS);
-    return () => window.clearInterval(timer);
-  }, [headlineWords.length]);
 
   useEffect(() => {
     let cancelled = false;
@@ -78,15 +66,24 @@ export default function LoginPage() {
     };
   }, []);
 
-  const onSubmit = useCallback(async (values: LoginForm) => {
-    setSubmitting(true);
-    try {
-      const msg = await HttpUtil.post('/login', values);
-      if (msg.success) window.location.href = basePath + 'panel/';
-    } finally {
-      setSubmitting(false);
-    }
-  }, []);
+  const onSubmit = useCallback(
+    async (values: LoginForm) => {
+      setServerError('');
+      setSubmitting(true);
+      try {
+        // The card shows the failure inline, so skip the global toast here.
+        const msg = await HttpUtil.post('/login', values, { silent: true });
+        if (msg.success) {
+          window.location.href = basePath + 'panel/';
+          return;
+        }
+        setServerError(msg.msg || t('pages.login.toasts.wrongUsernameOrPassword'));
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [t],
+  );
 
   const onLangChange = useCallback((next: string) => {
     setLang(next);
@@ -181,19 +178,31 @@ export default function LoginPage() {
                 <Spin size="large" />
               </div>
             ) : (
-              <div className="login-card">
-                <div className="brand">
-                  <span className="brand-name">3X-UI</span>
-                  <span className="brand-accent" aria-hidden="true" />
-                </div>
-                <h2 className="welcome">
-                  <b key={headlineIndex}>{headlineWords[headlineIndex]}</b>
-                </h2>
+              <section className="login-card" aria-label={t('pages.login.title')}>
+                <header className="brand">
+                  <span className="brand-mark" aria-hidden="true">
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="22"
+                      height="22"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                    </svg>
+                  </span>
+                  <h1 className="brand-name">xpanel</h1>
+                  <p className="brand-sub">{t('pages.login.hello')}</p>
+                </header>
 
                 <FormProvider {...methods}>
                   <Form
                     layout="vertical"
                     className="login-form"
+                    aria-busy={submitting}
                     onFinish={methods.handleSubmit(onSubmit)}
                   >
                     <FormField
@@ -251,8 +260,13 @@ export default function LoginPage() {
                     </Form.Item>
                   </Form>
                 </FormProvider>
-                <SponsorSlot slot="login" variant="compact" className="login-sponsor" />
-              </div>
+
+                {serverError && (
+                  <div className="login-error" role="alert">
+                    {serverError}
+                  </div>
+                )}
+              </section>
             )}
           </div>
         </Layout.Content>

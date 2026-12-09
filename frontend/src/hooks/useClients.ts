@@ -18,6 +18,7 @@ import {
   BulkCreateResultSchema,
   BulkDeleteResultSchema,
   BulkSetEnableResultSchema,
+  BulkResetTrafficResultSchema,
   BulkDetachResultSchema,
   DelDepletedResultSchema,
   type ClientHydrate,
@@ -32,6 +33,7 @@ import {
   type BulkCreateResult,
   type BulkDeleteResult,
   type BulkSetEnableResult,
+  type BulkResetTrafficResult,
   type BulkDetachResult,
 } from '@/schemas/client';
 import { DefaultsPayloadSchema } from '@/schemas/defaults';
@@ -526,6 +528,20 @@ export function useClients(options: UseClientsOptions = {}) {
     },
   });
 
+  const bulkResetTrafficMut = useMutation({
+    mutationFn: async (emails: string[]): Promise<Msg<BulkResetTrafficResult>> => {
+      const raw = await HttpUtil.post(
+        '/panel/api/clients/bulkResetTraffic',
+        { emails },
+        JSON_HEADERS,
+      );
+      return parseMsg(raw, BulkResetTrafficResultSchema, 'clients/bulkResetTraffic');
+    },
+    onSuccess: (msg) => {
+      if (msg?.success) invalidateAll();
+    },
+  });
+
   const resetAllTrafficsMut = useMutation({
     mutationFn: () => HttpUtil.post('/panel/api/clients/resetAllTraffics'),
     onSuccess: (msg) => {
@@ -700,6 +716,14 @@ export function useClients(options: UseClientsOptions = {}) {
       return resetTrafficMut.mutateAsync(client.email);
     },
     [resetTrafficMut],
+  );
+  const bulkResetTraffic = useCallback(
+    (emails: string[]) => {
+      if (!Array.isArray(emails) || emails.length === 0)
+        return Promise.resolve(null as unknown as Msg<BulkResetTrafficResult>);
+      return bulkResetTrafficMut.mutateAsync(emails);
+    },
+    [bulkResetTrafficMut],
   );
   const resetAllTraffics = useCallback(
     () => resetAllTrafficsMut.mutateAsync(),
@@ -907,6 +931,7 @@ export function useClients(options: UseClientsOptions = {}) {
     detach,
     bulkDetach,
     resetTraffic,
+    bulkResetTraffic,
     resetAllTraffics,
     delDepleted,
     delOrphans,

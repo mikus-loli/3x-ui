@@ -241,6 +241,10 @@ export const BulkSetEnableResultSchema = z.object({
   skipped: z.array(z.object({ email: z.string(), reason: z.string() })).optional(),
 });
 
+export const BulkResetTrafficResultSchema = z.object({
+  affected: z.number(),
+});
+
 export const BulkCreateResultSchema = z.object({
   created: z.number(),
   skipped: z.array(z.object({ email: z.string(), reason: z.string() })).optional(),
@@ -431,6 +435,7 @@ export type ClientHydrate = z.infer<typeof ClientHydrateSchema>;
 export type BulkAdjustResult = z.infer<typeof BulkAdjustResultSchema>;
 export type BulkDeleteResult = z.infer<typeof BulkDeleteResultSchema>;
 export type BulkSetEnableResult = z.infer<typeof BulkSetEnableResultSchema>;
+export type BulkResetTrafficResult = z.infer<typeof BulkResetTrafficResultSchema>;
 export type BulkCreateResult = z.infer<typeof BulkCreateResultSchema>;
 export type BulkAttachResult = z.infer<typeof BulkAttachResultSchema>;
 export type BulkDetachResult = z.infer<typeof BulkDetachResultSchema>;

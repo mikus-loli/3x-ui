@@ -12,8 +12,8 @@ interface VitalTileProps {
   percent: number;
   statusColor: string;
   detail: string;
-  footLeft: ReactNode;
-  footRight: ReactNode;
+  /** Single secondary figure — the window peak, or free space on the disk tile. */
+  foot: ReactNode;
   data: number[];
   isMobile: boolean;
 }
@@ -25,8 +25,7 @@ export default function VitalTile({
   percent,
   statusColor,
   detail,
-  footLeft,
-  footRight,
+  foot,
   data,
   isMobile,
 }: VitalTileProps) {
@@ -43,7 +42,9 @@ export default function VitalTile({
     <Card
       hoverable
       className="ov-tile"
-      styles={{ body: { padding: 0 } }}
+      styles={{
+        body: { padding: 0, flex: 1, display: 'flex', flexDirection: 'column' },
+      }}
       role="group"
       aria-labelledby={labelId}
     >
@@ -59,19 +60,21 @@ export default function VitalTile({
         {available && <span className="ov-tile-unit">%</span>}
       </div>
 
-      <div className="ov-tile-detail">{available ? detail : '—'}</div>
-
-      <div className="ov-tile-foot">
-        <span dir="auto">{available ? footLeft : '—'}</span>
-        <span dir="auto">{available ? footRight : '—'}</span>
+      <div className="ov-tile-detail">
+        <span>{available ? detail : '—'}</span>
+        {available && foot ? (
+          <span className="ov-tile-note" dir="auto">
+            {foot}
+          </span>
+        ) : null}
       </div>
 
       <div className="ov-tile-chart">
         <Sparkline
           data={data}
-          height={isMobile ? 48 : 62}
-          strokeWidth={1.5}
-          fillOpacity={0.3}
+          height={isMobile ? 44 : 58}
+          strokeWidth={1.1}
+          fillOpacity={0.14}
           showGrid={false}
           showMarker={false}
           valueMax={peak(data) > 0 ? null : 100}

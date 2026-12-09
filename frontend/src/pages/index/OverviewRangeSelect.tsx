@@ -20,7 +20,9 @@ export default function OverviewRangeSelect({ value, onChange }: OverviewRangeSe
   const label = t('pages.index.timeRange');
   return (
     <span className="ov-range-control">
-      <span aria-hidden>{label}</span>
+      <span className="ov-range-label" aria-hidden>
+        {label}
+      </span>
       <Select<OverviewRange>
         aria-label={label}
         className="ov-range-select"

@@ -951,6 +951,12 @@ export class LanguageManager {
     let lang = CookieManager.getCookie(cookieName);
     if (lang) return lang;
 
+    // 下游分支：控制面前端首次访问默认简体中文（不跟随浏览器语言）。
+    if (scope === 'panel') {
+      CookieManager.setCookie(cookieName, 'zh-CN', 365);
+      return 'zh-CN';
+    }
+
     if (scope === 'subscription') {
       const legacyLang = CookieManager.getCookie(languageCookieNames.panel);
       if (LanguageManager.isSupportLanguage(legacyLang)) {

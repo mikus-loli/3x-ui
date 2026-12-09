@@ -18,6 +18,7 @@ function renderBar(overrides: Partial<Parameters<typeof ClientBulkBar>[0]> = {})
     onUngroup: vi.fn(),
     onAdjust: vi.fn(),
     onSubLinks: vi.fn(),
+    onExportLinks: vi.fn(),
   };
   render(<ClientBulkBar count={3} {...handlers} {...overrides} />);
   return handlers;
@@ -50,6 +51,16 @@ describe('ClientBulkBar', () => {
     expect(h.onAttach).toHaveBeenCalledTimes(1);
     expect(h.onAdjust).toHaveBeenCalledTimes(1);
     expect(h.onResetTraffic).not.toHaveBeenCalled();
+  });
+
+  it('exports the selected share links from the more menu', async () => {
+    const h = renderBar();
+
+    fireEvent.click(screen.getByRole('button', { name: 'more' }));
+    fireEvent.click(await screen.findByText('pages.clients.exportShareLinks'));
+
+    expect(h.onExportLinks).toHaveBeenCalledTimes(1);
+    expect(h.onSubLinks).not.toHaveBeenCalled();
   });
 
   it('clears the selection from the count tag', () => {

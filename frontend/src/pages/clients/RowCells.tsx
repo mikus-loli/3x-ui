@@ -14,10 +14,14 @@ import { formatInboundLabel } from '@/lib/inbounds/label';
 import type { InboundOption } from '@/hooks/useClients';
 
 const ICON_BUTTON_STYLE = { fontSize: 16 } as const;
+// antd Tooltip cannot observe a disabled button, so the button sits in a span
+// that can still receive the hover that explains why it is disabled.
+const QR_BUTTON_WRAP_STYLE = { display: 'inline-flex' } as const;
 
 interface ClientRowActionsProps {
   email: string;
   compact?: boolean;
+  qrDisabled?: boolean;
   onShowQr: (email: string) => void;
   onShowInfo: (email: string) => void;
   onResetTraffic: (email: string) => void;
@@ -33,6 +37,7 @@ interface ClientRowActionsProps {
 export const ClientRowActions = memo(function ClientRowActions({
   email,
   compact,
+  qrDisabled = false,
   onShowQr,
   onShowInfo,
   onResetTraffic,
@@ -40,17 +45,21 @@ export const ClientRowActions = memo(function ClientRowActions({
   onDelete,
 }: ClientRowActionsProps) {
   const { t } = useTranslation();
+  const qrLabel = qrDisabled ? t('pages.clients.noLinks') : t('pages.clients.qrCode');
   return (
     <Space size={4}>
-      <Tooltip title={t('pages.clients.qrCode')}>
-        <Button
-          size="small"
-          type="text"
-          style={ICON_BUTTON_STYLE}
-          icon={<QrcodeOutlined aria-hidden />}
-          aria-label={t('pages.clients.qrCode')}
-          onClick={() => onShowQr(email)}
-        />
+      <Tooltip title={qrLabel}>
+        <span style={QR_BUTTON_WRAP_STYLE}>
+          <Button
+            size="small"
+            type="text"
+            style={ICON_BUTTON_STYLE}
+            icon={<QrcodeOutlined aria-hidden />}
+            aria-label={qrLabel}
+            disabled={qrDisabled}
+            onClick={() => onShowQr(email)}
+          />
+        </span>
       </Tooltip>
       <Tooltip title={t('pages.clients.clientInfo')}>
         <Button

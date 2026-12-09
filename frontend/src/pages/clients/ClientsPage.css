@@ -46,6 +46,75 @@
   flex: 0 0 auto;
 }
 
+/* Sticky so the action targets stay visible while the table scrolls. */
+.client-bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  background: var(--ant-color-primary-bg);
+  border: 1px solid var(--ant-color-primary-border);
+  border-radius: 8px;
+}
+
+.client-bulk-bar .bulk-count-tag {
+  margin: 0;
+}
+
+.client-bulk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.client-bulk-actions .ant-btn {
+  flex: 0 0 auto;
+}
+
+.status-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: -4px 0 12px;
+}
+
+.status-chips .ant-tag {
+  margin: 0;
+}
+
+/* One sticky wrapper, so the bulk bar and the filter bar cannot stack or overlap. */
+.list-sticky {
+  position: sticky;
+  top: 8px;
+  z-index: 10;
+  margin-bottom: 8px;
+  padding-top: 4px;
+  background: var(--bg-card);
+}
+
+@media (max-width: 768px) {
+  .list-sticky {
+    top: 60px;
+    margin: 0 -12px 8px;
+    padding: 6px 12px;
+  }
+
+  .list-sticky .filter-bar.mobile {
+    position: static;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+  }
+
+  .list-sticky .client-bulk-bar {
+    margin-bottom: 6px;
+  }
+}
+
 .filter-count {
   margin-inline-start: auto;
   color: var(--ant-color-text-secondary);

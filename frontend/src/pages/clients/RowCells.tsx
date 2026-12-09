@@ -1,10 +1,11 @@
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Popover, Space, Tag, Tooltip } from 'antd';
+import { Button, Dropdown, Popover, Space, Tag, Tooltip } from 'antd';
 import {
   DeleteOutlined,
   EditOutlined,
   InfoCircleOutlined,
+  MoreOutlined,
   QrcodeOutlined,
   RetweetOutlined,
 } from '@ant-design/icons';
@@ -16,6 +17,7 @@ const ICON_BUTTON_STYLE = { fontSize: 16 } as const;
 
 interface ClientRowActionsProps {
   email: string;
+  compact?: boolean;
   onShowQr: (email: string) => void;
   onShowInfo: (email: string) => void;
   onResetTraffic: (email: string) => void;
@@ -30,6 +32,7 @@ interface ClientRowActionsProps {
 // object of every client whose counters moved; the page resolves the live row.
 export const ClientRowActions = memo(function ClientRowActions({
   email,
+  compact,
   onShowQr,
   onShowInfo,
   onResetTraffic,
@@ -59,37 +62,77 @@ export const ClientRowActions = memo(function ClientRowActions({
           onClick={() => onShowInfo(email)}
         />
       </Tooltip>
-      <Tooltip title={t('pages.inbounds.resetTraffic')}>
-        <Button
-          size="small"
-          type="text"
-          style={ICON_BUTTON_STYLE}
-          icon={<RetweetOutlined aria-hidden />}
-          aria-label={t('pages.inbounds.resetTraffic')}
-          onClick={() => onResetTraffic(email)}
-        />
-      </Tooltip>
-      <Tooltip title={t('edit')}>
-        <Button
-          size="small"
-          type="text"
-          style={ICON_BUTTON_STYLE}
-          icon={<EditOutlined aria-hidden />}
-          aria-label={t('edit')}
-          onClick={() => onEdit(email)}
-        />
-      </Tooltip>
-      <Tooltip title={t('delete')}>
-        <Button
-          size="small"
-          type="text"
-          danger
-          style={ICON_BUTTON_STYLE}
-          icon={<DeleteOutlined aria-hidden />}
-          aria-label={t('delete')}
-          onClick={() => onDelete(email)}
-        />
-      </Tooltip>
+      {compact ? (
+        <Dropdown
+          trigger={['click']}
+          placement="bottomRight"
+          menu={{
+            items: [
+              {
+                key: 'reset',
+                icon: <RetweetOutlined aria-hidden />,
+                label: t('pages.inbounds.resetTraffic'),
+                onClick: () => onResetTraffic(email),
+              },
+              {
+                key: 'edit',
+                icon: <EditOutlined aria-hidden />,
+                label: t('edit'),
+                onClick: () => onEdit(email),
+              },
+              {
+                key: 'delete',
+                danger: true,
+                icon: <DeleteOutlined aria-hidden />,
+                label: t('delete'),
+                onClick: () => onDelete(email),
+              },
+            ],
+          }}
+        >
+          <Button
+            size="small"
+            type="text"
+            style={ICON_BUTTON_STYLE}
+            icon={<MoreOutlined aria-hidden />}
+            aria-label={t('more')}
+          />
+        </Dropdown>
+      ) : (
+        <>
+          <Tooltip title={t('pages.inbounds.resetTraffic')}>
+            <Button
+              size="small"
+              type="text"
+              style={ICON_BUTTON_STYLE}
+              icon={<RetweetOutlined aria-hidden />}
+              aria-label={t('pages.inbounds.resetTraffic')}
+              onClick={() => onResetTraffic(email)}
+            />
+          </Tooltip>
+          <Tooltip title={t('edit')}>
+            <Button
+              size="small"
+              type="text"
+              style={ICON_BUTTON_STYLE}
+              icon={<EditOutlined aria-hidden />}
+              aria-label={t('edit')}
+              onClick={() => onEdit(email)}
+            />
+          </Tooltip>
+          <Tooltip title={t('delete')}>
+            <Button
+              size="small"
+              type="text"
+              danger
+              style={ICON_BUTTON_STYLE}
+              icon={<DeleteOutlined aria-hidden />}
+              aria-label={t('delete')}
+              onClick={() => onDelete(email)}
+            />
+          </Tooltip>
+        </>
+      )}
     </Space>
   );
 });

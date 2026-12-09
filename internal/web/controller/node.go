@@ -33,6 +33,7 @@ func (a *NodeController) initRouter(g *gin.RouterGroup) {
 	g.GET("/get/:id", a.get)
 	g.GET("/webCert/:id", a.webCert)
 
+	g.POST("/groups", a.setGroups)
 	g.POST("/add", a.add)
 	g.POST("/update/:id", a.update)
 	g.POST("/del/:id", a.del)
@@ -260,6 +261,18 @@ func (a *NodeController) setEnable(c *gin.Context) {
 		}
 	}
 	jsonMsg(c, I18nWeb(c, "pages.nodes.toasts.update"), nil)
+}
+
+func (a *NodeController) setGroups(c *gin.Context) {
+	req, ok := middleware.BindAndValidate[service.NodeGroupAssignment](c)
+	if !ok {
+		return
+	}
+	if err := a.nodeService.SetNodeGroups(req); err != nil {
+		jsonMsg(c, I18nWeb(c, "pages.nodes.toasts.groups"), err)
+		return
+	}
+	jsonMsg(c, I18nWeb(c, "pages.nodes.toasts.groups"), nil)
 }
 
 // move reorders one node by swapping it with its neighbor in the operator's

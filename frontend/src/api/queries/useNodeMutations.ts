@@ -61,6 +61,14 @@ export function useNodeMutations() {
     },
   });
 
+  const setGroupsMut = useMutation({
+    mutationFn: ({ ids, group }: { ids: number[]; group: string }) =>
+      HttpUtil.post('/panel/api/nodes/groups', { ids, group }),
+    onSuccess: (msg) => {
+      if (msg?.success) invalidate();
+    },
+  });
+
   const probeMut = useMutation({
     mutationFn: async (id: number): Promise<Msg<ProbeResult>> => {
       const raw = await HttpUtil.post(`/panel/api/nodes/probe/${id}`);
@@ -114,6 +122,7 @@ export function useNodeMutations() {
     update: (id: number, payload: Partial<NodeRecord>) => updateMut.mutateAsync({ id, payload }),
     remove: (id: number) => removeMut.mutateAsync(id),
     setEnable: (id: number, enable: boolean) => setEnableMut.mutateAsync({ id, enable }),
+    setGroups: (ids: number[], group: string) => setGroupsMut.mutateAsync({ ids, group }),
     probe: (id: number) => probeMut.mutateAsync(id),
     restart: (id: number, target: 'xray' | 'panel') => restartMut.mutateAsync({ id, target }),
     move: (id: number, direction: NodeMoveDirection) => moveMut.mutateAsync({ id, direction }),

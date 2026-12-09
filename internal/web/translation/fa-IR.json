@@ -1352,7 +1352,8 @@
         "updateResult": "به‌روزرسانی روی {ok} نود آغاز شد، {failed} ناموفق",
         "updateNoneEligible": "حداقل یک نود آنلاین و فعال انتخاب کنید",
         "saveMtls": "ذخیره mTLS نود",
-        "reloadMtls": "Reload master mTLS credential"
+        "reloadMtls": "Reload master mTLS credential",
+        "groups": "گروه‌های گره به‌روزرسانی شد"
       },
       "tlsVerifyMode": "اعتبارسنجی TLS",
       "tlsVerifyModeHint": "اینکه پنل گواهی HTTPS نود را چطور بررسی کند. Pin یا Skip برای گواهی‌های self-signed است (فقط نودهای https).",
@@ -1421,6 +1422,24 @@
         "latest": "آخرین",
         "failed": "بررسی ناموفق",
         "error": "خطا"
+      },
+      "groupName": "گروه",
+      "groupNamePlaceholder": "نام گروه (اختیاری)",
+      "groups": {
+        "all": "همه گروه‌ها",
+        "ungrouped": "بدون گروه",
+        "manage": "مدیریت گروه‌ها",
+        "title": "گروه‌های گره",
+        "empty": "هنوز گروهی وجود ندارد. هنگام افزودن یا ویرایش گره، گروه را تعیین کنید.",
+        "count": "{count} گره",
+        "rename": "تغییر نام گروه",
+        "name": "نام گروه",
+        "delete": "حذف گروه",
+        "deleteConfirm": "گروه «{name}» حذف شود؟ گره‌های آن بدون گروه می‌شوند.",
+        "duplicate": "گروهی با این نام از قبل وجود دارد",
+        "tooLong": "نام گروه باید حداکثر ۶۴ نویسه باشد",
+        "failed": "به‌روزرسانی گروه‌های گره ناموفق بود",
+        "save": "ذخیره نام گروه"
       }
     },
     "settings": {

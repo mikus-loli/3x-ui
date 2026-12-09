@@ -15,6 +15,7 @@ type NodeView struct {
 	Id                  int                  `json:"id" example:"1"`
 	Name                string               `json:"name" example:"edge-1"`
 	Remark              string               `json:"remark" example:"Primary edge"`
+	GroupName           string               `json:"groupName" example:"HK"`
 	Scheme              string               `json:"scheme" example:"https"`
 	Address             string               `json:"address" example:"node.example.com"`
 	Port                int                  `json:"port" example:"2053"`
@@ -69,6 +70,7 @@ func toNodeView(n *model.Node) *NodeView {
 		Id:                  n.Id,
 		Name:                n.Name,
 		Remark:              n.Remark,
+		GroupName:           n.GroupName,
 		Scheme:              n.Scheme,
 		Address:             n.Address,
 		Port:                n.Port,
@@ -143,6 +145,13 @@ type NodeMutationRequest struct {
 	InboundSyncMode     string   `json:"inboundSyncMode" form:"inboundSyncMode" validate:"omitempty,oneof=all selected"`
 	InboundTags         []string `json:"inboundTags" form:"inboundTags"`
 	OutboundTag         string   `json:"outboundTag" form:"outboundTag"`
+	GroupName           string   `json:"groupName" form:"groupName"`
+}
+
+// NodeGroupAssignment is the batch group write contract.
+type NodeGroupAssignment struct {
+	Ids   []int  `json:"ids" form:"ids" validate:"required,min=1,dive,gt=0"`
+	Group string `json:"group" form:"group"`
 }
 
 func (r *NodeMutationRequest) validateCredentials(create bool) error {
@@ -191,6 +200,7 @@ func (r *NodeMutationRequest) toNode() *model.Node {
 		InboundSyncMode:     r.InboundSyncMode,
 		InboundTags:         r.InboundTags,
 		OutboundTag:         r.OutboundTag,
+		GroupName:           r.GroupName,
 	}
 	if r.ApiToken != nil {
 		n.ApiToken = *r.ApiToken

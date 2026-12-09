@@ -1352,7 +1352,8 @@
         "updateResult": "تم بدء التحديث على {ok} عقدة، فشل {failed}",
         "updateNoneEligible": "اختر عقدة واحدة على الأقل متصلة ومفعّلة",
         "saveMtls": "حفظ mTLS النود",
-        "reloadMtls": "Reload master mTLS credential"
+        "reloadMtls": "Reload master mTLS credential",
+        "groups": "تم تحديث مجموعات العُقد"
       },
       "tlsVerifyMode": "التحقق من TLS",
       "tlsVerifyModeHint": "كيف يتحقق اللوحة من شهادة HTTPS الخاصة بالعقدة. التثبيت أو التخطّي مخصّصان للشهادات الموقّعة ذاتيًا (عُقد https فقط).",
@@ -1421,6 +1422,24 @@
         "latest": "الأحدث",
         "failed": "فشل الفحص",
         "error": "خطأ"
+      },
+      "groupName": "المجموعة",
+      "groupNamePlaceholder": "اسم المجموعة (اختياري)",
+      "groups": {
+        "all": "كل المجموعات",
+        "ungrouped": "بدون مجموعة",
+        "manage": "إدارة المجموعات",
+        "title": "مجموعات العُقد",
+        "empty": "لا توجد مجموعات بعد. عيّن مجموعة عند إضافة عقدة أو تعديلها.",
+        "count": "{count} عقدة",
+        "rename": "إعادة تسمية المجموعة",
+        "name": "اسم المجموعة",
+        "delete": "حذف المجموعة",
+        "deleteConfirm": "حذف المجموعة \"{name}\"؟ ستصبح عُقدها بدون مجموعة.",
+        "duplicate": "توجد مجموعة بهذا الاسم بالفعل",
+        "tooLong": "يجب ألا يتجاوز اسم المجموعة 64 حرفًا",
+        "failed": "تعذّر تحديث مجموعات العُقد",
+        "save": "حفظ اسم المجموعة"
       }
     },
     "settings": {

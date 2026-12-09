@@ -1352,7 +1352,8 @@
         "updateResult": "Atualização iniciada em {ok} nó(s), {failed} falharam",
         "updateNoneEligible": "Selecione pelo menos um nó online e ativo",
         "saveMtls": "Salvar mTLS do nó",
-        "reloadMtls": "Reload master mTLS credential"
+        "reloadMtls": "Reload master mTLS credential",
+        "groups": "Grupos de nós atualizados"
       },
       "tlsVerifyMode": "Verificação TLS",
       "tlsVerifyModeHint": "Como o painel valida o certificado HTTPS do nó. Fixar ou Ignorar são para certificados autoassinados (apenas nós https).",
@@ -1421,6 +1422,24 @@
         "latest": "Mais recente",
         "failed": "Sonda falhou",
         "error": "Erro"
+      },
+      "groupName": "Grupo",
+      "groupNamePlaceholder": "Nome do grupo (opcional)",
+      "groups": {
+        "all": "Todos os grupos",
+        "ungrouped": "Sem grupo",
+        "manage": "Gerenciar grupos",
+        "title": "Grupos de nós",
+        "empty": "Ainda não há grupos. Defina um ao adicionar ou editar um nó.",
+        "count": "{count} nós",
+        "rename": "Renomear grupo",
+        "name": "Nome do grupo",
+        "delete": "Excluir grupo",
+        "deleteConfirm": "Excluir o grupo \"{name}\"? Os nós dele ficarão sem grupo.",
+        "duplicate": "Já existe um grupo com este nome",
+        "tooLong": "O nome do grupo deve ter no máximo 64 caracteres",
+        "failed": "Falha ao atualizar os grupos de nós",
+        "save": "Salvar nome do grupo"
       }
     },
     "settings": {

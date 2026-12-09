@@ -11,6 +11,7 @@ export const NodeRecordSchema = z
     id: z.number(),
     name: z.string().optional(),
     remark: z.string().optional(),
+    groupName: z.string().optional(),
     scheme: z.string().optional(),
     address: z.string().optional(),
     port: z.number().optional(),
@@ -87,6 +88,12 @@ export const NodeFormSchema = z
     id: z.number().optional(),
     name: z.string().trim().min(1, 'pages.nodes.toasts.fillRequired'),
     remark: z.string().optional(),
+    groupName: z
+      .string()
+      .trim()
+      .max(64, 'pages.nodes.groups.tooLong')
+      .optional()
+      .default(''),
     scheme: z.enum(['http', 'https']),
     address: z.string().trim().min(1, 'pages.nodes.toasts.fillRequired'),
     port: z.number().int().min(1).max(65535),

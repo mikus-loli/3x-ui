@@ -1352,7 +1352,8 @@
         "updateResult": "Đã kích hoạt cập nhật trên {ok} node, {failed} thất bại",
         "updateNoneEligible": "Chọn ít nhất một node trực tuyến và đang bật",
         "saveMtls": "Lưu mTLS nút",
-        "reloadMtls": "Reload master mTLS credential"
+        "reloadMtls": "Reload master mTLS credential",
+        "groups": "Đã cập nhật nhóm nút"
       },
       "tlsVerifyMode": "Xác minh TLS",
       "tlsVerifyModeHint": "Cách panel xác thực chứng chỉ HTTPS của node. Ghim hoặc Bỏ qua dành cho chứng chỉ tự ký (chỉ node https).",
@@ -1421,6 +1422,24 @@
         "latest": "Mới nhất",
         "failed": "Kiểm tra thất bại",
         "error": "Lỗi"
+      },
+      "groupName": "Nhóm",
+      "groupNamePlaceholder": "Tên nhóm (tùy chọn)",
+      "groups": {
+        "all": "Tất cả nhóm",
+        "ungrouped": "Chưa xếp nhóm",
+        "manage": "Quản lý nhóm",
+        "title": "Nhóm nút",
+        "empty": "Chưa có nhóm nào. Hãy gán nhóm khi thêm hoặc sửa nút.",
+        "count": "{count} nút",
+        "rename": "Đổi tên nhóm",
+        "name": "Tên nhóm",
+        "delete": "Xóa nhóm",
+        "deleteConfirm": "Xóa nhóm \"{name}\"? Các nút trong nhóm sẽ chuyển sang chưa xếp nhóm.",
+        "duplicate": "Đã có nhóm trùng tên",
+        "tooLong": "Tên nhóm tối đa 64 ký tự",
+        "failed": "Không cập nhật được nhóm nút",
+        "save": "Lưu tên nhóm"
       }
     },
     "settings": {

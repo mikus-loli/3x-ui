@@ -156,6 +156,14 @@ func migrateNodeTelemetryColumn(tx *gorm.DB) error {
 	return migrator.AddColumn(&model.Node{}, "Telemetry")
 }
 
+func migrateNodeGroupNameColumn(tx *gorm.DB) error {
+	migrator := tx.Migrator()
+	if !migrator.HasTable(&model.Node{}) || migrator.HasColumn(&model.Node{}, "group_name") {
+		return nil
+	}
+	return migrator.AddColumn(&model.Node{}, "GroupName")
+}
+
 func migrateClientKeepAliveRangeColumn() error {
 	migrator := db.Migrator()
 	if !migrator.HasTable(&model.ClientRecord{}) || migrator.HasColumn(&model.ClientRecord{}, "wg_keep_alive_range") {
@@ -227,6 +235,9 @@ func initModels() error {
 		return err
 	}
 	if err := migrateNodeTelemetryColumn(db); err != nil {
+		return err
+	}
+	if err := migrateNodeGroupNameColumn(db); err != nil {
 		return err
 	}
 	models := allModels()

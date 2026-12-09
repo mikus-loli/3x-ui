@@ -1479,7 +1479,8 @@
         "updateResult": "Update triggered on {ok} node(s), {failed} failed",
         "updateNoneEligible": "Select at least one online, enabled node",
         "saveMtls": "Save node mTLS",
-        "reloadMtls": "Reload master mTLS credential"
+        "reloadMtls": "Reload master mTLS credential",
+        "groups": "Node groups updated"
       },
       "tlsVerifyMode": "TLS verification",
       "tlsVerifyModeHint": "How the panel validates the node's HTTPS certificate. Pin or Skip are for self-signed certs (https nodes only).",
@@ -1548,6 +1549,24 @@
         "latest": "Latest",
         "failed": "Probe failed",
         "error": "Error"
+      },
+      "groupName": "Group",
+      "groupNamePlaceholder": "Group name (optional)",
+      "groups": {
+        "all": "All groups",
+        "ungrouped": "Ungrouped",
+        "manage": "Manage groups",
+        "title": "Node groups",
+        "empty": "No groups yet. Assign one while adding or editing a node.",
+        "count": "{count} nodes",
+        "rename": "Rename group",
+        "name": "Group name",
+        "delete": "Delete group",
+        "deleteConfirm": "Delete group \"{name}\"? Its nodes become ungrouped.",
+        "duplicate": "A group with this name already exists",
+        "tooLong": "Group name must be at most 64 characters",
+        "failed": "Failed to update node groups",
+        "save": "Save group name"
       }
     },
     "settings": {

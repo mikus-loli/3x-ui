@@ -1352,7 +1352,8 @@
         "updateResult": "已在 {ok} 個節點上觸發更新，{failed} 個失敗",
         "updateNoneEligible": "請至少選擇一個在線且已啟用的節點",
         "saveMtls": "儲存節點 mTLS",
-        "reloadMtls": "Reload master mTLS credential"
+        "reloadMtls": "Reload master mTLS credential",
+        "groups": "節點分組已更新"
       },
       "tlsVerifyMode": "TLS 驗證",
       "tlsVerifyModeHint": "面板如何驗證節點的 HTTPS 憑證。釘選或略過用於自簽憑證（僅 https 節點）。",
@@ -1421,6 +1422,24 @@
         "latest": "最新",
         "failed": "探測失敗",
         "error": "錯誤"
+      },
+      "groupName": "分組",
+      "groupNamePlaceholder": "分組名稱（選填）",
+      "groups": {
+        "all": "全部分組",
+        "ungrouped": "未分組",
+        "manage": "分組管理",
+        "title": "節點分組",
+        "empty": "尚無分組。新增或編輯節點時可指定分組。",
+        "count": "{count} 個節點",
+        "rename": "重新命名分組",
+        "name": "分組名稱",
+        "delete": "刪除分組",
+        "deleteConfirm": "刪除分組「{name}」？該分組下的節點將變為未分組。",
+        "duplicate": "已存在同名分組",
+        "tooLong": "分組名稱不能超過 64 個字元",
+        "failed": "更新節點分組失敗",
+        "save": "儲存分組名稱"
       }
     },
     "settings": {

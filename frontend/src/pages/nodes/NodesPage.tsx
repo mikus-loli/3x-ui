@@ -20,7 +20,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useNodeOverviewQuery } from '@/api/queries/useNodesQuery';
 import type { NodeRecord } from '@/api/queries/useNodesQuery';
-import { useNodeMutations } from '@/api/queries/useNodeMutations';
+import { useNodeMutations, type NodeMoveDirection } from '@/api/queries/useNodeMutations';
 import AppSidebar from '@/layouts/AppSidebar';
 import NodeList from './NodeList';
 import NodeSummary from './NodeSummary';
@@ -82,6 +82,7 @@ export default function NodesPage() {
     probe,
     updatePanels,
     restart,
+    move,
   } = useNodeMutations();
 
   const { data: latestVersion = '' } = useQuery({
@@ -99,6 +100,11 @@ export default function NodesPage() {
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [restartingIds, setRestartingIds] = useState<ReadonlySet<number>>(new Set());
   const restartLocks = useRef(new Set<number>());
+  const [movingNode, setMovingNode] = useState<{
+    id: number;
+    direction: NodeMoveDirection;
+  } | null>(null);
+  const movingRef = useRef(false);
   const [mtlsOpen, setMtlsOpen] = useState(false);
   const [trustCa, setTrustCa] = useState('');
   const [copyingCa, setCopyingCa] = useState(false);
@@ -193,6 +199,24 @@ export default function NodesPage() {
       refetch();
     },
     [probe, t, messageApi, refetch],
+  );
+
+  const onMove = useCallback(
+    async (node: NodeRecord, direction: NodeMoveDirection) => {
+      if (movingRef.current || node.transitive || node.id <= 0) return;
+      movingRef.current = true;
+      setMovingNode({ id: node.id, direction });
+      try {
+        const msg = await move(node.id, direction);
+        if (!msg?.success) messageApi.error(msg?.msg || t('somethingWentWrong'));
+      } catch (error) {
+        messageApi.error(error instanceof Error ? error.message : t('somethingWentWrong'));
+      } finally {
+        movingRef.current = false;
+        setMovingNode(null);
+      }
+    },
+    [move, messageApi, t],
   );
 
   const onRestart = useCallback(
@@ -377,6 +401,8 @@ export default function NodesPage() {
                         onUpdateSelected={onUpdateSelected}
                         onRestart={onRestart}
                         restartingIds={restartingIds}
+                        onMove={onMove}
+                        movingNode={movingNode}
                       />
                     </Col>
                   </Row>

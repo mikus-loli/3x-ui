@@ -18,6 +18,8 @@ import type { BadgeProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   ApartmentOutlined,
+  ArrowDownOutlined,
+  ArrowUpOutlined,
   CheckSquareOutlined,
   ClockCircleOutlined,
   CloudDownloadOutlined,
@@ -45,6 +47,7 @@ import { liveTelemetry, useTelemetryClock } from './fleetTelemetry';
 import type { NodeTelemetry } from '@/generated/types';
 import { SizeFormatter } from '@/utils';
 import type { NodeRecord } from '@/api/queries/useNodesQuery';
+import type { NodeMoveDirection } from '@/api/queries/useNodeMutations';
 import { isPanelUpdateAvailable } from '@/lib/panel-version';
 import './NodeList.css';
 
@@ -65,6 +68,10 @@ interface NodeListProps {
   onUpdateSelected: () => void;
   onRestart: (node: NodeRecord, target: 'xray' | 'panel') => void;
   restartingIds?: ReadonlySet<number>;
+  // Optional so presentational stories/tests that do not reorder still type-check;
+  // NodesPage always wires it.
+  onMove?: (node: NodeRecord, direction: NodeMoveDirection) => void;
+  movingNode?: { id: number; direction: NodeMoveDirection } | null;
 }
 
 const noRestarts: ReadonlySet<number> = new Set();
@@ -458,12 +465,14 @@ function RowAction({
   icon,
   disabled,
   danger,
+  loading,
   onClick,
 }: {
   label: string;
   icon: ReactNode;
   disabled?: boolean;
   danger?: boolean;
+  loading?: boolean;
   onClick: () => void;
 }) {
   return (
@@ -473,6 +482,7 @@ function RowAction({
         size="small"
         danger={danger}
         disabled={disabled}
+        loading={loading}
         aria-label={label}
         icon={icon}
         onClick={onClick}
@@ -505,6 +515,8 @@ export default function NodeList({
   onUpdateSelected,
   onRestart,
   restartingIds = noRestarts,
+  onMove,
+  movingNode = null,
 }: NodeListProps) {
   const { t, i18n } = useTranslation();
   const relativeTime = useRelativeTime();
@@ -555,6 +567,16 @@ export default function NodeList({
     return results;
   }, [nodes, nodesUpdatedAt, now, search, filter, showAddress]);
 
+  // Movement is defined over the persisted nodes only; transitive sub-nodes are
+  // read-only projections that share their parent's position.
+  const moveOrder = useMemo(() => {
+    const order = new Map<number, number>();
+    for (const node of nodes) {
+      if (!node.transitive) order.set(node.id, order.size);
+    }
+    return order;
+  }, [nodes]);
+
   const nameByGuid = useMemo(
     () =>
       new Map(nodes.filter((n) => n.guid && !n.transitive).map((n) => [n.guid, n.name || n.guid])),
@@ -586,6 +608,7 @@ export default function NodeList({
         render: (_value, row) => {
           const managed = managedNode(row);
           if (managed) {
+            const order = moveOrder.get(managed.id);
             return (
               <div className="node-actions">
                 <RowAction
@@ -593,6 +616,26 @@ export default function NodeList({
                   icon={<LineChartOutlined aria-hidden />}
                   onClick={() => setHistoryId(managed.id)}
                 />
+                {onMove && (
+                  <>
+                    <RowAction
+                      label={t('pages.hosts.moveUp')}
+                      icon={<ArrowUpOutlined aria-hidden />}
+                      disabled={movingNode !== null || order === undefined || order === 0}
+                      loading={movingNode?.id === managed.id && movingNode.direction === 'up'}
+                      onClick={() => onMove(managed, 'up')}
+                    />
+                    <RowAction
+                      label={t('pages.hosts.moveDown')}
+                      icon={<ArrowDownOutlined aria-hidden />}
+                      disabled={
+                        movingNode !== null || order === undefined || order === moveOrder.size - 1
+                      }
+                      loading={movingNode?.id === managed.id && movingNode.direction === 'down'}
+                      onClick={() => onMove(managed, 'down')}
+                    />
+                  </>
+                )}
                 {selectable && (
                   <Checkbox
                     checked={selectedIds.includes(managed.id)}
@@ -866,8 +909,11 @@ export default function NodeList({
     i18n.language,
     latestVersion,
     nameByGuid,
+    moveOrder,
+    movingNode,
     onDelete,
     onEdit,
+    onMove,
     onProbe,
     onRestart,
     onSelectionChange,

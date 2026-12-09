@@ -37,6 +37,7 @@ func (a *NodeController) initRouter(g *gin.RouterGroup) {
 	g.POST("/update/:id", a.update)
 	g.POST("/del/:id", a.del)
 	g.POST("/setEnable/:id", a.setEnable)
+	g.POST("/:id/move", a.move)
 
 	g.POST("/test", a.test)
 	g.POST("/certFingerprint", a.certFingerprint)
@@ -256,6 +257,29 @@ func (a *NodeController) setEnable(c *gin.Context) {
 		if err := a.xrayService.RestartXray(false); err != nil {
 			logger.Warning("apply node enable change failed:", err)
 		}
+	}
+	jsonMsg(c, I18nWeb(c, "pages.nodes.toasts.update"), nil)
+}
+
+// move reorders one node by swapping it with its neighbor in the operator's
+// node order. Moving the first node up or the last node down succeeds without
+// changing anything.
+func (a *NodeController) move(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil || id <= 0 {
+		jsonMsg(c, I18nWeb(c, "pages.nodes.toasts.update"), fmt.Errorf("invalid node ID"))
+		return
+	}
+	var req struct {
+		Direction string `json:"direction" form:"direction"`
+	}
+	if err := c.ShouldBind(&req); err != nil {
+		jsonMsg(c, I18nWeb(c, "pages.nodes.toasts.update"), err)
+		return
+	}
+	if err := a.nodeService.MoveNode(id, req.Direction); err != nil {
+		jsonMsg(c, I18nWeb(c, "pages.nodes.toasts.update"), err)
+		return
 	}
 	jsonMsg(c, I18nWeb(c, "pages.nodes.toasts.update"), nil)
 }

@@ -1274,6 +1274,7 @@ export interface Node {
   port: number;
   remark: string;
   scheme: string;
+  sortIndex: number;
   status: string;
   telemetry?: NodeTelemetry | null;
   tlsVerifyMode: string;

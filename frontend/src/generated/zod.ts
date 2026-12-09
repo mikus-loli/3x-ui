@@ -1375,6 +1375,7 @@ export const NodeSchema = z.object({
   port: z.number().int().min(1).max(65535),
   remark: z.string(),
   scheme: z.enum(['http', 'https']),
+  sortIndex: z.number().int(),
   status: z.string(),
   telemetry: z.lazy(() => NodeTelemetrySchema).nullable().optional(),
   tlsVerifyMode: z.enum(['verify', 'skip', 'pin', 'mtls']),

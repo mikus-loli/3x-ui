@@ -129,12 +129,16 @@ func decryptToken(n *model.Node) {
 	n.ApiToken = pt
 }
 
-// ListOperational returns nodes ordered by id with decrypted API tokens,
-// skipping dashboard inbound and client statistics queries.
+// nodeOrderClause is the canonical order: operator sortIndex, then id for
+// pre-feature rows (all sortIndex 0) that keep their historical order.
+const nodeOrderClause = "sort_index asc, id asc"
+
+// ListOperational returns nodes in the canonical order with decrypted API
+// tokens, skipping dashboard inbound and client statistics queries.
 func (s *NodeService) ListOperational() ([]*model.Node, error) {
 	db := database.GetDB()
 	var nodes []*model.Node
-	err := db.Model(model.Node{}).Order("id asc").Find(&nodes).Error
+	err := db.Model(model.Node{}).Order(nodeOrderClause).Find(&nodes).Error
 	if err != nil || len(nodes) == 0 {
 		return nodes, err
 	}
@@ -142,6 +146,48 @@ func (s *NodeService) ListOperational() ([]*model.Node, error) {
 		decryptToken(n)
 	}
 	return nodes, nil
+}
+
+const (
+	nodeMoveUp   = "up"
+	nodeMoveDown = "down"
+)
+
+// MoveNode swaps one node with its adjacent neighbor in the canonical order.
+// Moving the first node up or the last node down is a no-op success.
+func (s *NodeService) MoveNode(id int, direction string) error {
+	if direction != nodeMoveUp && direction != nodeMoveDown {
+		return common.NewError("direction must be up or down")
+	}
+	return database.GetDB().Transaction(func(tx *gorm.DB) error {
+		var nodes []*model.Node
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Order(nodeOrderClause).Find(&nodes).Error; err != nil {
+			return err
+		}
+		at := slices.IndexFunc(nodes, func(n *model.Node) bool { return n.Id == id })
+		if at < 0 {
+			return gorm.ErrRecordNotFound
+		}
+		to := at - 1
+		if direction == nodeMoveDown {
+			to = at + 1
+		}
+		if to < 0 || to >= len(nodes) {
+			return nil
+		}
+		nodes[at], nodes[to] = nodes[to], nodes[at]
+		// Rewrite the column as a dense 0..N-1 sequence: legacy rows all sit at
+		// 0, so swapping a pair of raw values would not reorder them.
+		for i, n := range nodes {
+			if n.SortIndex == i {
+				continue
+			}
+			if err := tx.Model(&model.Node{}).Where("id = ?", n.Id).Update("sort_index", i).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 func (s *NodeService) onlineEmailsByGuid() map[string]map[string]struct{} {
@@ -331,6 +377,16 @@ func (s *NodeService) Create(n *model.Node) error {
 		return err
 	}
 	db := database.GetDB()
+	// Append after the existing order; legacy rows all sit at 0, so only an
+	// already-reordered list (max > 0) needs a non-zero index here.
+	var maxIndex int
+	if err := db.Model(model.Node{}).Select("COALESCE(MAX(sort_index), 0)").Scan(&maxIndex).Error; err != nil {
+		return err
+	}
+	n.SortIndex = 0
+	if maxIndex > 0 {
+		n.SortIndex = maxIndex + 1
+	}
 	if !nodetoken.Enabled() {
 		return db.Create(n).Error
 	}

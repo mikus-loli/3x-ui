@@ -1493,6 +1493,7 @@ export const EXAMPLES: Record<string, unknown> = {
     "port": 2053,
     "remark": "",
     "scheme": "https",
+    "sortIndex": 0,
     "status": "online",
     "telemetry": null,
     "tlsVerifyMode": "verify",

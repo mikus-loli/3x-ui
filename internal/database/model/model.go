@@ -902,6 +902,9 @@ type Node struct {
 	InboundSyncMode     string   `json:"inboundSyncMode" form:"inboundSyncMode" gorm:"column:inbound_sync_mode;default:all" validate:"omitempty,oneof=all selected"`
 	InboundTags         []string `json:"inboundTags" form:"inboundTags" gorm:"serializer:json;column:inbound_tags"`
 	OutboundTag         string   `json:"outboundTag" form:"outboundTag" gorm:"column:outbound_tag"`
+	// SortIndex is the operator's node order (0 first); legacy rows all share 0
+	// and fall back to id order until a move rewrites the column as 0..N-1.
+	SortIndex int `json:"sortIndex" form:"sortIndex" gorm:"column:sort_index;default:0" example:"0"`
 
 	// Guid is the remote panel's stable self-identifier (its panelGuid),
 	// learned from each heartbeat. It is the globally stable node identity used

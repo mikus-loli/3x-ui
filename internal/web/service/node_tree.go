@@ -20,7 +20,7 @@ func (s *NodeService) LocalDescendants() ([]model.NodeSummary, error) {
 	selfGuid, _ := (&SettingService{}).GetPanelGuid()
 	db := database.GetDB()
 	var nodes []*model.Node
-	if err := db.Model(model.Node{}).Order("id asc").Find(&nodes).Error; err != nil {
+	if err := db.Model(model.Node{}).Order(nodeOrderClause).Find(&nodes).Error; err != nil {
 		return nil, err
 	}
 	out := make([]model.NodeSummary, 0, len(nodes))

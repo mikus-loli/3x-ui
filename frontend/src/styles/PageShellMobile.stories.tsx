@@ -15,7 +15,7 @@ import '@/pages/clients/ClientsPage.css';
 const VIEWPORTS = {
   mobile320: { name: 'Mobile 320', styles: { width: '320px', height: '720px' } },
   mobile390: { name: 'Mobile 390', styles: { width: '390px', height: '844px' } },
-  mobile768: { name: 'Mobile 768', styles: { width: '768px', height: '900px' } },
+  desktop768: { name: 'Desktop 768', styles: { width: '768px', height: '900px' } },
   desktop769: { name: 'Desktop 769', styles: { width: '769px', height: '900px' } },
 } as const;
 
@@ -211,12 +211,19 @@ export const HostsMobile390RTL: Story = {
   },
 };
 
-export const HostsMobile768: Story = {
-  globals: { viewport: { value: 'mobile768', isRotated: false } },
+// 768 is the first desktop width: the rail must show its labels and the mobile
+// handle must be gone, while page padding still uses the compact shell.
+export const HostsDesktop768: Story = {
+  globals: { viewport: { value: 'desktop768', isRotated: false } },
   beforeEach: mockPanelApi,
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByText('Edge EU Primary');
-    await assertMobileClearance(canvasElement);
+    const sider = canvasElement.querySelector<HTMLElement>('.ant-layout-sider')!;
+    expect(sider.classList.contains('ant-layout-sider-collapsed')).toBe(false);
+    expect(within(sider).getByText('Dashboard')).toBeVisible();
+    expect(canvasElement.querySelector('.drawer-handle')).toBeNull();
+    const contentArea = canvasElement.querySelector<HTMLElement>('.content-area')!;
+    expect(getComputedStyle(contentArea).paddingTop).toBe('60px');
   },
 };
 
@@ -230,8 +237,7 @@ export const HostsDesktop769: Story = {
     expect(contentArea).not.toBeNull();
     expect(getComputedStyle(contentArea!).paddingTop).toBe('24px');
     expect(getComputedStyle(contentArea!).paddingLeft).toBe('24px');
-    expect(drawerHandle).not.toBeNull();
-    expect(getComputedStyle(drawerHandle!).display).toBe('none');
+    expect(drawerHandle).toBeNull();
   },
 };
 

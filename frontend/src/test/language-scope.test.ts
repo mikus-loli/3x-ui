@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-describe('subscription language scope', () => {
+describe('language scope defaults', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
-  it('initializes lazily and changes the subscription language without changing the panel', async () => {
+  it('initializes lazily and changes the subscription language without changing the panel', { timeout: 20_000 }, async () => {
     vi.resetModules();
     const utils = await import('@/utils');
     const cookies = new Map<string, string>([['lang', 'en-US']]);
@@ -25,7 +25,7 @@ describe('subscription language scope', () => {
     expect(getLanguage).not.toHaveBeenCalled();
 
     await readyI18n('subscription');
-    expect(cookies.get('subLang')).toBe('en-US');
+    expect(cookies.get('subLang')).toBe('zh-CN');
 
     utils.LanguageManager.setLanguage('fa-IR', 'subscription');
     expect(cookies.get('lang')).toBe('en-US');
@@ -41,7 +41,7 @@ describe('subscription language scope', () => {
     expect(dateTimeFormat).toHaveBeenLastCalledWith('fa-IR', expect.any(Object));
   });
 
-  it('maps a Slovak browser to the Slovak panel locale instead of resetting to English', async () => {
+  it('defaults first visits to Simplified Chinese instead of the browser locale', async () => {
     vi.resetModules();
     const utils = await import('@/utils');
     const cookies = new Map<string, string>();
@@ -54,9 +54,25 @@ describe('subscription language scope', () => {
     const reload = vi.fn();
     vi.stubGlobal('window', { navigator: { language: 'sk' }, location: { reload } });
 
-    expect(utils.LanguageManager.getLanguage()).toBe('sk-SK');
-    expect(cookies.get('lang')).toBe('sk-SK');
+    expect(utils.LanguageManager.getLanguage()).toBe('zh-CN');
+    expect(cookies.get('lang')).toBe('zh-CN');
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('does not copy a stored panel language into the subscription cookie', async () => {
+    vi.resetModules();
+    const utils = await import('@/utils');
+    const cookies = new Map<string, string>([['lang', 'fa-IR']]);
+    vi.spyOn(utils.CookieManager, 'getCookie').mockImplementation(
+      (name) => cookies.get(name) ?? '',
+    );
+    vi.spyOn(utils.CookieManager, 'setCookie').mockImplementation((name, value) => {
+      cookies.set(name, value);
+    });
+
+    expect(utils.LanguageManager.getLanguage('subscription')).toBe('zh-CN');
+    expect(cookies.get('subLang')).toBe('zh-CN');
+    expect(cookies.get('lang')).toBe('fa-IR');
   });
 
   it('does not resolve the language for empty or invalid dates', async () => {

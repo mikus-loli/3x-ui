@@ -25,6 +25,8 @@ function renderBar(
       panelVersion="v3.10.1"
       latestVersion="v3.10.1"
       updateAvailable={false}
+      historyRange={2}
+      onHistoryRangeChange={() => undefined}
       onStopXray={onStopXray}
       onRestartXray={onRestartXray}
       onOpenLogs={noop}
@@ -40,10 +42,11 @@ function renderBar(
   );
 }
 
-// Header actions live in one menu; the tests open it the way a user does.
-async function openAction(name: string) {
+// The leaving overlay stays mounted under jsdom, so pick the newest menu item.
+async function clickActionsItem(name: string) {
   fireEvent.click(screen.getByRole('button', { name: 'Actions' }));
-  return screen.findByRole('menuitem', { name });
+  const items = await screen.findAllByRole('menuitem', { name });
+  fireEvent.click(items.at(-1)!);
 }
 
 // Stop used to fire on the first click, so a mis-click killed every proxy connection (#7103).
@@ -52,18 +55,16 @@ describe('OverviewActionBar stop confirmation', () => {
     const onStopXray = vi.fn();
     renderBar('running', { onStopXray });
 
-    fireEvent.click(await openAction('Stop'));
+    await clickActionsItem('Stop');
     expect(await screen.findAllByText('Stop Xray?')).not.toHaveLength(0);
     expect(onStopXray).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onStopXray).not.toHaveBeenCalled();
 
-    fireEvent.click(await openAction('Stop'));
-    await waitFor(() =>
-      expect(screen.getAllByRole('button', { name: 'Stop Xray' })).not.toHaveLength(0),
-    );
-    fireEvent.click(screen.getAllByRole('button', { name: 'Stop Xray' }).at(-1)!);
+    await clickActionsItem('Stop');
+    const confirm = await screen.findAllByRole('button', { name: 'Stop Xray' });
+    fireEvent.click(confirm.at(-1)!);
     await waitFor(() => expect(onStopXray).toHaveBeenCalledOnce());
   });
 });
@@ -75,24 +76,22 @@ describe('OverviewActionBar start / disabled stop', () => {
     const onRestartXray = vi.fn();
     renderBar('stop', { onRestartXray });
 
-    fireEvent.click(await openAction('Start'));
-    expect(onRestartXray).toHaveBeenCalledOnce();
-
+    expect(screen.queryByRole('button', { name: 'Restart' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Actions' }));
-    expect(
-      (await screen.findByRole('menuitem', { name: 'Stop' })).getAttribute('aria-disabled'),
-    ).toBe('true');
-    expect(screen.queryByRole('menuitem', { name: 'Restart' })).toBeNull();
+    const stops = await screen.findAllByRole('menuitem', { name: 'Stop' });
+    expect(stops.at(-1)!.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    expect(onRestartXray).toHaveBeenCalledOnce();
   });
 
   it('keeps Restart and leaves Stop usable when the core errored', async () => {
     const onStopXray = vi.fn();
     renderBar('error', { onStopXray });
 
-    const stop = await openAction('Stop');
-    expect(stop.getAttribute('aria-disabled')).not.toBe('true');
-    fireEvent.click(stop);
-    fireEvent.click(await screen.findByRole('button', { name: 'Stop Xray' }));
+    expect(screen.getByRole('button', { name: 'Restart' })).toBeTruthy();
+    await clickActionsItem('Stop');
+    const confirm = await screen.findAllByRole('button', { name: 'Stop Xray' });
+    fireEvent.click(confirm.at(-1)!);
     await waitFor(() => expect(onStopXray).toHaveBeenCalledOnce());
   });
 });

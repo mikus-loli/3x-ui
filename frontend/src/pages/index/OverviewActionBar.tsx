@@ -1,11 +1,12 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { MenuProps } from 'antd';
 import { Button, Dropdown, Modal, Tag, Tooltip } from 'antd';
+import type { MenuProps } from 'antd';
 import {
   ApiOutlined,
+  ArrowUpOutlined,
   AreaChartOutlined,
   BarsOutlined,
-  ClockCircleOutlined,
   CloudDownloadOutlined,
   CloudServerOutlined,
   ControlOutlined,
@@ -19,6 +20,7 @@ import {
 import { formatPanelVersion } from '@/lib/panel-version';
 import { activateOnKey } from '@/utils/a11y';
 import type { Status } from '@/models/status';
+import OverviewRangeSelect, { type OverviewRange } from './OverviewRangeSelect';
 
 interface OverviewActionBarProps {
   status: Status;
@@ -27,6 +29,8 @@ interface OverviewActionBarProps {
   panelVersion: string;
   latestVersion: string;
   updateAvailable: boolean;
+  historyRange: OverviewRange;
+  onHistoryRangeChange: (range: OverviewRange) => void;
   onStopXray: () => void | Promise<void>;
   onRestartXray: () => void;
   onOpenLogs: () => void;
@@ -38,6 +42,17 @@ interface OverviewActionBarProps {
   onOpenXrayMetrics: () => void;
   onOpenPanelUpdate: () => void;
   onOpenVersionSwitch: () => void;
+}
+
+interface BarAction {
+  key: string;
+  icon: ReactNode;
+  text: string;
+  onClick: () => void;
+  primary?: boolean;
+  danger?: boolean;
+  disabled?: boolean;
+  hint?: string;
 }
 
 const XRAY_STATE_KEYS: Record<string, string> = {
@@ -53,6 +68,8 @@ export default function OverviewActionBar({
   panelVersion,
   latestVersion,
   updateAvailable,
+  historyRange,
+  onHistoryRangeChange,
   onStopXray,
   onRestartXray,
   onOpenLogs,
@@ -72,38 +89,37 @@ export default function OverviewActionBar({
   const size = isMobile ? ('small' as const) : ('middle' as const);
   const isStopped = status.xray.state === 'stop';
 
-  const confirmStop = () =>
-    modal.confirm({
-      title: t('pages.index.stopXrayConfirmTitle'),
-      content: t('pages.index.stopXrayConfirmContent'),
-      okText: t('pages.index.stopXrayConfirmOk'),
-      okType: 'danger',
-      cancelText: t('cancel'),
-      focusable: { autoFocusButton: 'cancel' },
-      onOk: onStopXray,
-    });
+  const primaryAction: BarAction = {
+    key: 'restart',
+    icon: isStopped ? <PlayCircleOutlined aria-hidden /> : <ReloadOutlined aria-hidden />,
+    text: t(isStopped ? 'pages.index.startXray' : 'pages.index.restartXray'),
+    onClick: onRestartXray,
+    primary: true,
+  };
 
-  // Every header action lives behind one menu, so the bar stays a single row on phones.
-  const actionItems: MenuProps['items'] = [
-    {
-      key: 'restart',
-      icon: isStopped ? <PlayCircleOutlined aria-hidden /> : <ReloadOutlined aria-hidden />,
-      label: t(isStopped ? 'pages.index.startXray' : 'pages.index.restartXray'),
-      onClick: onRestartXray,
-    },
+  const secondaryActions: BarAction[] = [
     {
       key: 'stop',
       icon: <PoweroffOutlined aria-hidden />,
-      label: t('pages.index.stopXray'),
+      text: t('pages.index.stopXray'),
       danger: true,
       disabled: isStopped,
-      onClick: confirmStop,
+      hint: isStopped ? t('pages.index.stopXrayDisabledHint') : undefined,
+      onClick: () =>
+        modal.confirm({
+          title: t('pages.index.stopXrayConfirmTitle'),
+          content: t('pages.index.stopXrayConfirmContent'),
+          okText: t('pages.index.stopXrayConfirmOk'),
+          okType: 'danger',
+          cancelText: t('cancel'),
+          focusable: { autoFocusButton: 'cancel' },
+          onOk: onStopXray,
+        }),
     },
-    { type: 'divider' as const },
     {
       key: 'logs',
       icon: <BarsOutlined aria-hidden />,
-      label: t('pages.index.logs'),
+      text: t('pages.index.logs'),
       onClick: onOpenLogs,
     },
     ...(accessLogEnable
@@ -111,7 +127,7 @@ export default function OverviewActionBar({
           {
             key: 'accessLogs',
             icon: <FileTextOutlined aria-hidden />,
-            label: t('pages.index.accessLogs'),
+            text: t('pages.index.accessLogs'),
             onClick: onOpenXrayLogs,
           },
         ]
@@ -121,38 +137,43 @@ export default function OverviewActionBar({
           {
             key: 'amneziawgLogs',
             icon: <ApiOutlined aria-hidden />,
-            label: t('pages.index.amneziawgLogs'),
+            text: t('pages.index.amneziawgLogs'),
             onClick: onOpenAmneziaWGLogs,
           },
         ]
       : []),
-    { type: 'divider' as const },
     {
       key: 'config',
       icon: <ControlOutlined aria-hidden />,
-      label: t('pages.index.config'),
+      text: t('pages.index.config'),
       onClick: onOpenConfig,
     },
     {
       key: 'backup',
       icon: <CloudServerOutlined aria-hidden />,
-      label: t('pages.index.backupTitle'),
+      text: t('pages.index.backupTitle'),
       onClick: onOpenBackup,
     },
     {
       key: 'history',
-      icon: <ClockCircleOutlined aria-hidden />,
-      label: t('pages.index.systemHistoryTitle'),
+      icon: <AreaChartOutlined aria-hidden />,
+      text: t('pages.index.systemHistoryTitle'),
       onClick: onOpenSystemHistory,
     },
-    { type: 'divider' as const },
-    {
-      key: 'metrics',
-      icon: <AreaChartOutlined aria-hidden />,
-      label: t('pages.index.xrayMetricsTitle'),
-      onClick: onOpenXrayMetrics,
-    },
   ];
+
+  const secondaryMenu: MenuProps = {
+    items: secondaryActions.map((action) => ({
+      key: action.key,
+      icon: action.icon,
+      label: action.text,
+      danger: action.danger,
+      disabled: action.disabled,
+    })),
+    onClick: ({ key }) => {
+      secondaryActions.find((action) => action.key === key)?.onClick();
+    },
+  };
 
   const statePill = (
     <span className="ov-state" data-state={status.xray.state}>
@@ -171,55 +192,75 @@ export default function OverviewActionBar({
   return (
     <div className="ov-bar">
       {modalContextHolder}
+      {status.xray.errorMsg ? (
+        <Tooltip title={<span className="ov-error-detail">{status.xray.errorMsg}</span>}>
+          {statePill}
+        </Tooltip>
+      ) : (
+        statePill
+      )}
 
-      <div className="ov-bar-id">
-        {status.xray.errorMsg ? (
-          <Tooltip title={<span className="ov-error-detail">{status.xray.errorMsg}</span>}>
-            {statePill}
-          </Tooltip>
-        ) : (
-          statePill
-        )}
+      {status.xray.state === 'running' && status.xray.errorMsg ? (
+        <Tooltip title={<span className="ov-error-detail">{status.xray.errorMsg}</span>}>
+          <Tag color="error">{t('pages.index.xrayStatusError')}</Tag>
+        </Tooltip>
+      ) : null}
 
-        {status.xray.state === 'running' && status.xray.errorMsg ? (
-          <Tooltip title={<span className="ov-error-detail">{status.xray.errorMsg}</span>}>
-            <Tag color="error">{t('pages.index.xrayStatusError')}</Tag>
-          </Tooltip>
-        ) : null}
+      {updateAvailable ? (
+        <Tag
+          className="ov-update-tag"
+          color="warning"
+          icon={<CloudDownloadOutlined aria-hidden />}
+          role="button"
+          tabIndex={0}
+          onClick={onOpenPanelUpdate}
+          onKeyDown={activateOnKey(onOpenPanelUpdate)}
+        >
+          {`${t('update')} ${formatPanelVersion(latestVersion)}`}
+        </Tag>
+      ) : (
+        <Tooltip title={t('pages.index.updatePanel')}>
+          <button type="button" className="ov-panel-version ov-mono" onClick={onOpenPanelUpdate}>
+            {formatPanelVersion(panelVersion)}
+          </button>
+        </Tooltip>
+      )}
 
-        {updateAvailable ? (
-          <Tag
-            className="ov-update-tag"
-            color="warning"
-            icon={<CloudDownloadOutlined aria-hidden />}
-            role="button"
-            tabIndex={0}
-            onClick={onOpenPanelUpdate}
-            onKeyDown={activateOnKey(onOpenPanelUpdate)}
+      <div className="ov-bar-actions">
+        <Tooltip title={primaryAction.hint}>
+          <Button
+            type="primary"
+            size={size}
+            icon={primaryAction.icon}
+            aria-label={primaryAction.text}
+            onClick={primaryAction.onClick}
           >
-            {`${t('update')} ${formatPanelVersion(latestVersion)}`}
-          </Tag>
-        ) : (
-          <Tooltip title={t('pages.index.updatePanel')}>
-            <button type="button" className="ov-panel-version ov-mono" onClick={onOpenPanelUpdate}>
-              {formatPanelVersion(panelVersion)}
-            </button>
-          </Tooltip>
-        )}
-      </div>
-
-      <div className="ov-bar-tools">
-        <Dropdown trigger={['click']} placement="bottomRight" menu={{ items: actionItems }}>
+            {isMobile ? undefined : primaryAction.text}
+          </Button>
+        </Tooltip>
+        <Dropdown menu={secondaryMenu} trigger={['click']} placement="bottomRight">
           <Button
             type="text"
             size={size}
             icon={<MoreOutlined aria-hidden />}
-            aria-haspopup="menu"
-            aria-label={t('pages.clients.actions')}
+            aria-label={t('pages.settings.actions')}
           >
-            {t('pages.clients.actions')}
+            {isMobile ? undefined : t('pages.settings.actions')}
           </Button>
         </Dropdown>
+        <span className="ov-bar-sep" />
+        <div className="ov-bar-range">
+          <Button
+            type="text"
+            size={size}
+            icon={<ArrowUpOutlined aria-hidden />}
+            aria-label={t('pages.index.xrayMetricsTitle')}
+            onClick={onOpenXrayMetrics}
+          >
+            {isMobile ? undefined : t('pages.index.xrayMetricsTitle')}
+          </Button>
+          <OverviewRangeSelect value={historyRange} onChange={onHistoryRangeChange} />
+        </div>
       </div>
     </div>
   );

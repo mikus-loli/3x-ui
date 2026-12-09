@@ -1,12 +1,11 @@
 {
   "name": "xpanel",
   "short_name": "xpanel",
-  "description": "xpanel 节点控制台",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#080b12",
-  "theme_color": "#080b12",
+  "background_color": "#0b1220",
+  "theme_color": "#2563eb",
   "icons": [
     {
       "src": "icons/3x-ui-16.png",
@@ -38,5 +37,6 @@
       "sizes": "512x512",
       "type": "image/png"
     }
-  ]
+  ],
+  "description": "xpanel 节点控制台"
 }

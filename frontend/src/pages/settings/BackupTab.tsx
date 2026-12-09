@@ -66,17 +66,17 @@ export default function BackupTab() {
     }
     setSettings(settingsMsg.obj);
     setLoadFailed(false);
-    const listMsg = await HttpUtil.get<BackupFile[]>(
-      '/panel/api/server/backupList',
-      undefined,
-      { silent: true },
-    );
+    const listMsg = await HttpUtil.get<BackupFile[]>('/panel/api/server/backupList', undefined, {
+      silent: true,
+    });
     setFiles(listMsg.success && Array.isArray(listMsg.obj) ? listMsg.obj : []);
     setLoading(false);
   }, []);
 
   useEffect(() => {
-    void load(true);
+    // 首屏必须拉一次备份设置；交互触发的刷新走按钮，effect 只在挂载时执行。
+    // oxlint-disable-next-line react/set-state-in-effect
+    void load(false);
   }, [load]);
 
   const intervalOptions = useMemo(() => {

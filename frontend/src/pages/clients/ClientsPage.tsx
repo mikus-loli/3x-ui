@@ -98,6 +98,7 @@ import {
   emptyFilters,
 } from './filters';
 import { useClientSelection } from './useClientSelection';
+import { collectShareLinks, shareLinksFileName } from './shareLinks';
 import type { ClientFilters, StatusPreset } from './filters';
 import './ClientsPage.css';
 
@@ -387,6 +388,7 @@ export default function ClientsPage() {
   const [textTitle, setTextTitle] = useState('');
   const [textContent, setTextContent] = useState('');
   const [textFileName, setTextFileName] = useState('');
+  const [textJson, setTextJson] = useState(false);
   const [promptOpen, setPromptOpen] = useState(false);
   const [promptTitle, setPromptTitle] = useState('');
   const [promptOkText, setPromptOkText] = useState('');
@@ -804,12 +806,16 @@ export default function ClientsPage() {
     }
   }, [refresh, refetchHosts]);
 
-  const openText = useCallback((opts: { title: string; content: string; fileName?: string }) => {
-    setTextTitle(opts.title);
-    setTextContent(opts.content);
-    setTextFileName(opts.fileName || '');
-    setTextOpen(true);
-  }, []);
+  const openText = useCallback(
+    (opts: { title: string; content: string; fileName?: string; json?: boolean }) => {
+      setTextTitle(opts.title);
+      setTextContent(opts.content);
+      setTextFileName(opts.fileName || '');
+      setTextJson(opts.json || false);
+      setTextOpen(true);
+    },
+    [],
+  );
 
   const openPrompt = useCallback(
     (opts: {
@@ -899,6 +905,25 @@ export default function ClientsPage() {
       title: t('pages.clients.exportClients'),
       content: JSON.stringify(items, null, 2),
       fileName: 'clients-export.json',
+      json: true,
+    });
+  }
+
+  async function onExportShareLinks() {
+    const emails = [...selectedRowKeys];
+    if (emails.length === 0) return;
+    const { text, exported, failed } = await collectShareLinks(emails);
+    if (failed.length > 0) {
+      messageApi.warning(t('pages.clients.exportShareLinksFailed', { count: failed.length }));
+    }
+    if (!text) {
+      if (failed.length === 0) messageApi.warning(t('pages.clients.exportShareLinksEmpty'));
+      return;
+    }
+    openText({
+      title: t('pages.clients.exportShareLinksTitle', { count: exported }),
+      content: text,
+      fileName: shareLinksFileName(),
     });
   }
 
@@ -1084,6 +1109,7 @@ export default function ClientsPage() {
           <ClientRowActions
             email={record.email}
             compact={isNarrow}
+            qrDisabled={!(record.inboundIds?.length)}
             onShowQr={onShowQr}
             onShowInfo={onShowInfo}
             onResetTraffic={onResetTraffic}
@@ -1515,6 +1541,7 @@ export default function ClientsPage() {
                             onUngroup={onBulkUngroup}
                             onAdjust={() => setBulkAdjustOpen(true)}
                             onSubLinks={() => setSubLinksOpen(true)}
+                            onExportLinks={onExportShareLinks}
                           />
                         )}
                         <div className={isMobile ? 'filter-bar mobile' : 'filter-bar'}>
@@ -1846,6 +1873,7 @@ export default function ClientsPage() {
                                             },
                                             {
                                               key: 'qr',
+                                              disabled: !row.inboundIds?.length,
                                               label: (
                                                 <>
                                                   <QrcodeOutlined aria-hidden />{' '}
@@ -2075,7 +2103,7 @@ export default function ClientsPage() {
             title={textTitle}
             content={textContent}
             fileName={textFileName}
-            json
+            json={textJson}
           />
         </LazyMount>
         <LazyMount when={promptOpen}>

@@ -3,6 +3,7 @@ import {
   CheckCircleOutlined,
   ClockCircleOutlined,
   DeleteOutlined,
+  ExportOutlined,
   LinkOutlined,
   MoreOutlined,
   RetweetOutlined,
@@ -27,6 +28,7 @@ interface ClientBulkBarProps {
   onUngroup: () => void;
   onAdjust: () => void;
   onSubLinks: () => void;
+  onExportLinks: () => void;
 }
 
 export default function ClientBulkBar({
@@ -42,6 +44,7 @@ export default function ClientBulkBar({
   onUngroup,
   onAdjust,
   onSubLinks,
+  onExportLinks,
 }: ClientBulkBarProps) {
   const { t } = useTranslation();
   const label = t('pages.clients.selectedCount', { count });
@@ -106,6 +109,12 @@ export default function ClientBulkBar({
                 icon: <LinkOutlined aria-hidden />,
                 label: t('pages.clients.subLinks'),
                 onClick: onSubLinks,
+              },
+              {
+                key: 'exportLinks',
+                icon: <ExportOutlined aria-hidden />,
+                label: t('pages.clients.exportShareLinks'),
+                onClick: onExportLinks,
               },
             ],
           }}

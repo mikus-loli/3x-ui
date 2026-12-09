@@ -441,6 +441,13 @@ export default function CommandPalette() {
         icon: <ApartmentOutlined aria-hidden />,
       },
       {
+        path: '/settings#backup',
+        title: `${t('menu.settings')} · ${t('pages.settings.backupSettings')}`,
+        subtitle: t('pages.settings.backupSettings'),
+        keywords: ['backup', 'database', 'dump', 'restore', 'schedule'],
+        icon: <DatabaseOutlined aria-hidden />,
+      },
+      {
         path: '/xray#basic',
         title: `${t('menu.xray')} · ${t('pages.xray.basicTemplate')}`,
         subtitle: t('pages.xray.basicTemplate'),

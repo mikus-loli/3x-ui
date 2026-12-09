@@ -33,6 +33,7 @@ import WechatTab from './WechatTab';
 import SubscriptionGeneralTab from './SubscriptionGeneralTab';
 import SubscriptionFormatsTab from './SubscriptionFormatsTab';
 import SubscriptionBalancersTab from './SubscriptionBalancersTab';
+import BackupTab from './BackupTab';
 import { panelUrlAfterRestart } from './restart-url';
 import './SettingsPage.css';
 
@@ -51,6 +52,7 @@ const tabSlugs = [
   'subscription',
   'subscription-formats',
   'subscription-balancers',
+  'backup',
 ];
 
 function scrollTarget() {
@@ -197,6 +199,8 @@ export default function SettingsPage() {
         return <SubscriptionFormatsTab allSetting={allSetting} updateSetting={updateSetting} />;
       case 'subscription-balancers':
         return <SubscriptionBalancersTab allSetting={allSetting} updateSetting={updateSetting} />;
+      case 'backup':
+        return <BackupTab />;
       default:
         return <GeneralTab allSetting={allSetting} updateSetting={updateSetting} />;
     }
@@ -246,22 +250,24 @@ export default function SettingsPage() {
                     <Col span={24}>
                       <Card hoverable>
                         <Row className="header-row">
-                          <Col xs={24} sm={10} className="header-actions">
-                            <Space>
-                              <Button type="primary" disabled={saveDisabled} onClick={onSave}>
-                                {t('pages.settings.save')}
-                              </Button>
-                              <Button
-                                type="primary"
-                                danger
-                                disabled={!saveDisabled}
-                                onClick={restartPanel}
-                              >
-                                {t('pages.settings.restartPanel')}
-                              </Button>
-                            </Space>
-                          </Col>
-                          <Col xs={24} sm={14} className="header-info">
+                          {activeSlug !== 'backup' && (
+                            <Col xs={24} sm={10} className="header-actions">
+                              <Space>
+                                <Button type="primary" disabled={saveDisabled} onClick={onSave}>
+                                  {t('pages.settings.save')}
+                                </Button>
+                                <Button
+                                  type="primary"
+                                  danger
+                                  disabled={!saveDisabled}
+                                  onClick={restartPanel}
+                                >
+                                  {t('pages.settings.restartPanel')}
+                                </Button>
+                              </Space>
+                            </Col>
+                          )}
+                          <Col xs={24} sm={activeSlug === 'backup' ? 24 : 14} className="header-info">
                             <FloatButton.BackTop target={scrollTarget} visibilityHeight={200} />
                             <Alert type="warning" showIcon title={t('pages.settings.infoDesc')} />
                           </Col>

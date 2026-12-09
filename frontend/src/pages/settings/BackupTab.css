@@ -1,0 +1,73 @@
+.backup-loading,
+.backup-unsupported {
+  padding: 24px 0;
+}
+
+.backup-load-warning {
+  margin-bottom: 10px;
+}
+
+.backup-save-row {
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 0 16px;
+}
+
+.backup-files {
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 8px;
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+
+.backup-files-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.backup-files-title {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.backup-empty {
+  padding: 24px 0;
+}
+
+.backup-file-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-top: 1px solid var(--ant-color-border-secondary);
+}
+
+.backup-file-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.backup-file-name {
+  font-family: var(--ant-font-family-code);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.backup-file-sub {
+  color: var(--ant-color-text-tertiary);
+  font-size: 12px;
+}
+
+@media (max-width: 480px) {
+  .backup-file-row {
+    align-items: flex-start;
+  }
+}

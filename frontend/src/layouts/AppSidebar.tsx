@@ -264,6 +264,11 @@ export default function AppSidebar() {
         label: t('pages.settings.subBalancers.menu'),
       });
     }
+    children.push({
+      key: '/settings#backup',
+      icon: <DatabaseOutlined aria-hidden />,
+      label: t('pages.settings.backupSettings'),
+    });
     return children;
   }, [t, showSubFormats, showSubBalancers]);
 

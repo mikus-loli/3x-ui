@@ -854,6 +854,47 @@ export const sections: readonly Section[] = [
       },
       {
         method: 'GET',
+        path: '/panel/api/server/backupSettings',
+        summary:
+          'Return the scheduled-backup settings: whether it is enabled, the interval in hours, how many copies to keep, and whether the current storage engine supports it.',
+        response:
+          '{\n  "success": true,\n  "obj": {\n    "enabled": true,\n    "intervalHours": 24,\n    "keep": 7,\n    "supported": true,\n    "lastBackupAt": 1735000000\n  }\n}',
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/server/backupList',
+        summary: 'List database backups stored in the backup folder, newest first.',
+        response:
+          '{\n  "success": true,\n  "obj": [\n    {\n      "name": "x-ui-20250801-031500.db",\n      "size": 1843200,\n      "createdAt": 1735000000\n    }\n  ]\n}',
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/server/backupDownload',
+        summary: 'Download one stored backup by file name. Only backup .db files are served.',
+        params: [
+          {
+            name: 'name',
+            in: 'query',
+            type: 'string',
+            desc: 'Backup file name, as returned by backupList.',
+          },
+        ],
+      },
+      {
+        method: 'DELETE',
+        path: '/panel/api/server/backupDelete',
+        summary: 'Delete one stored backup by file name.',
+        params: [
+          {
+            name: 'name',
+            in: 'query',
+            type: 'string',
+            desc: 'Backup file name, as returned by backupList.',
+          },
+        ],
+      },
+      {
+        method: 'GET',
         path: '/panel/api/server/getMigration',
         summary:
           'Stream a cross-engine migration file as an attachment: a .dump (SQL text) on SQLite, or a .db SQLite database built from the live data on PostgreSQL.',
@@ -1088,6 +1129,32 @@ export const sections: readonly Section[] = [
         ],
         body: 'filter=awg1',
         responseSchema: 'AmneziaWGLogs',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/server/backupSettings',
+        summary:
+          'Update the scheduled-backup settings (form or JSON body). Saving restarts the backup schedule with the new interval.',
+        params: [
+          {
+            name: 'enabled',
+            in: 'body (form)',
+            type: 'boolean',
+            desc: 'Create a backup automatically while the panel runs.',
+          },
+          {
+            name: 'intervalHours',
+            in: 'body (form)',
+            type: 'number',
+            desc: 'Hours between automatic backups.',
+          },
+          {
+            name: 'keep',
+            in: 'body (form)',
+            type: 'number',
+            desc: 'How many backups to keep; the oldest are pruned after each new one.',
+          },
+        ],
       },
       {
         method: 'POST',

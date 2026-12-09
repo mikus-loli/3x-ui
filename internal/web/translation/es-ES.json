@@ -2096,7 +2096,24 @@
       "wechatReportTime": "Horario del informe",
       "wechatReportTimeDesc": "Usa una expresión cron o un valor como @daily.",
       "wechatEvents": "Alertas de eventos",
-      "wechatEventsDesc": "Elige los eventos que envían notificaciones y sus umbrales."
+      "wechatEventsDesc": "Elige los eventos que envían notificaciones y sus umbrales.",
+      "backupSettings": "Copias de seguridad",
+      "backup": {
+        "enabled": "Copias de seguridad automáticas de la base de datos",
+        "enabledDesc": "Copia la base de datos del panel en la carpeta backup junto al archivo de la base de datos.",
+        "intervalHours": "Intervalo de copia",
+        "intervalHoursDesc": "Con qué frecuencia se crea una copia nueva mientras el panel está en marcha.",
+        "keep": "Copias a conservar",
+        "keepDesc": "Las copias más antiguas se eliminan tras cada nueva, de modo que el total se mantiene en este número.",
+        "files": "Copias guardadas",
+        "empty": "Todavía no hay copias.",
+        "hours": "{count} horas",
+        "deleteConfirm": "¿Eliminar esta copia?",
+        "deleted": "Copia eliminada",
+        "saved": "Configuración de copias guardada",
+        "loadError": "No se pudo cargar la configuración de copias",
+        "unsupported": "Las copias programadas no están disponibles con PostgreSQL. Descargue la base de datos manualmente desde el panel."
+      }
     },
     "xray": {
       "save": "Guardar configuración",

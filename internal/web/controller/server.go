@@ -40,14 +40,16 @@ type ServerController struct {
 	settingService     service.SettingService
 	panelService       panel.PanelService
 	xrayMetricsService service.XrayMetricsService
+	backupService      *service.BackupService
 }
 
 // NewServerController creates a new ServerController, initializes routes, and starts background tasks.
 func NewServerController(g *gin.RouterGroup) *ServerController {
-	a := &ServerController{}
+	a := &ServerController{backupService: service.NewBackupService()}
 	service.RestoreSystemMetrics()
 	a.initRouter(g)
 	a.startTask()
+	a.backupService.Start()
 	return a
 }
 
@@ -66,6 +68,11 @@ func (a *ServerController) initRouter(g *gin.RouterGroup) {
 	g.GET("/getUpdateStatus", a.getUpdateStatus)
 	g.GET("/getConfigJson", a.getConfigJson)
 	g.GET("/getDb", a.getDb)
+	g.GET("/backupSettings", a.getBackupSettings)
+	g.POST("/backupSettings", a.saveBackupSettings)
+	g.GET("/backupList", a.getBackupList)
+	g.GET("/backupDownload", a.downloadBackup)
+	g.DELETE("/backupDelete", a.deleteBackup)
 	g.GET("/getMigration", a.getMigration)
 	g.GET("/getNewUUID", a.getNewUUID)
 	g.GET("/getWebCertFiles", a.getWebCertFiles)
@@ -517,6 +524,54 @@ func (a *ServerController) importDB(c *gin.Context) {
 	// browser's restartPanel follow-up can 401 once the imported users land (#6446).
 	_ = a.panelService.RestartPanel(3 * time.Second)
 	jsonObj(c, I18nWeb(c, "pages.index.importDatabaseSuccess"), nil)
+}
+
+// backupSettingsForm carries the three fields the settings UI may change.
+type backupSettingsForm struct {
+	Enabled       bool `form:"enabled" json:"enabled"`
+	IntervalHours int  `form:"intervalHours" json:"intervalHours"`
+	Keep          int  `form:"keep" json:"keep"`
+}
+
+func (a *ServerController) getBackupSettings(c *gin.Context) {
+	settings, err := a.backupService.GetSettings()
+	jsonObj(c, settings, err)
+}
+
+func (a *ServerController) saveBackupSettings(c *gin.Context) {
+	var form backupSettingsForm
+	if err := c.ShouldBind(&form); err != nil {
+		jsonObj(c, nil, err)
+		return
+	}
+	settings, err := a.backupService.SaveSettings(form.Enabled, form.IntervalHours, form.Keep)
+	if err == nil {
+		a.backupService.Reload()
+	}
+	jsonObj(c, settings, err)
+}
+
+func (a *ServerController) getBackupList(c *gin.Context) {
+	files, err := a.backupService.ListBackups()
+	jsonObj(c, files, err)
+}
+
+func (a *ServerController) downloadBackup(c *gin.Context) {
+	name := c.Query("name")
+	path, err := a.backupService.BackupPath(name)
+	if err != nil {
+		jsonObj(c, nil, err)
+		return
+	}
+	c.FileAttachment(path, name)
+}
+
+func (a *ServerController) deleteBackup(c *gin.Context) {
+	if err := a.backupService.DeleteBackup(c.Query("name")); err != nil {
+		jsonObj(c, nil, err)
+		return
+	}
+	jsonObj(c, nil, nil)
 }
 
 // descendants publishes read-only summaries of the nodes this panel manages so

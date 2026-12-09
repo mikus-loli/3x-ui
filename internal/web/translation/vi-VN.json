@@ -2096,7 +2096,24 @@
       "wechatReportTime": "Lịch báo cáo",
       "wechatReportTimeDesc": "Dùng biểu thức cron hoặc giá trị như @daily.",
       "wechatEvents": "Cảnh báo sự kiện",
-      "wechatEventsDesc": "Chọn sự kiện gửi thông báo và đặt ngưỡng cảnh báo."
+      "wechatEventsDesc": "Chọn sự kiện gửi thông báo và đặt ngưỡng cảnh báo.",
+      "backupSettings": "Sao lưu",
+      "backup": {
+        "enabled": "Tự động sao lưu cơ sở dữ liệu",
+        "enabledDesc": "Sao chép cơ sở dữ liệu của bảng điều khiển vào thư mục backup bên cạnh tệp cơ sở dữ liệu.",
+        "intervalHours": "Chu kỳ sao lưu",
+        "intervalHoursDesc": "Tần suất tạo bản sao lưu mới khi bảng điều khiển đang chạy.",
+        "keep": "Số bản sao lưu giữ lại",
+        "keepDesc": "Các bản sao lưu cũ nhất bị xóa sau mỗi bản mới, nên tổng số luôn bằng giá trị này.",
+        "files": "Bản sao lưu đã lưu",
+        "empty": "Chưa có bản sao lưu nào.",
+        "hours": "{count} giờ",
+        "deleteConfirm": "Xóa bản sao lưu này?",
+        "deleted": "Đã xóa bản sao lưu",
+        "saved": "Đã lưu cài đặt sao lưu",
+        "loadError": "Không thể tải cài đặt sao lưu",
+        "unsupported": "Không hỗ trợ sao lưu định kỳ trên PostgreSQL. Hãy tải cơ sở dữ liệu thủ công từ bảng điều khiển."
+      }
     },
     "xray": {
       "importRules": "Nhập quy tắc",

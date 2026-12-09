@@ -1412,6 +1412,15 @@
         "apiAddress": "Panel API address",
         "target": "Target",
         "testIntro": "Test the connection before saving. The wizard saves only after the test succeeds."
+      },
+      "probeHistory": {
+        "title": "سجل الكمون",
+        "empty": "لا توجد سجلات سرعة بعد",
+        "average": "المتوسط",
+        "successRate": "معدل النجاح",
+        "latest": "الأحدث",
+        "failed": "فشل الفحص",
+        "error": "خطأ"
       }
     },
     "settings": {

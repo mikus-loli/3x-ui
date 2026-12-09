@@ -1412,6 +1412,15 @@
         "apiAddress": "Panel API address",
         "target": "Target",
         "testIntro": "Test the connection before saving. The wizard saves only after the test succeeds."
+      },
+      "probeHistory": {
+        "title": "Riwayat latensi",
+        "empty": "Belum ada catatan uji kecepatan",
+        "average": "Rata-rata",
+        "successRate": "Tingkat keberhasilan",
+        "latest": "Terbaru",
+        "failed": "Probe gagal",
+        "error": "Kesalahan"
       }
     },
     "settings": {

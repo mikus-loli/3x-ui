@@ -2747,6 +2747,25 @@ export const sections: readonly Section[] = [
         params: [{ name: 'id', in: 'path', type: 'number', desc: 'Node ID.' }],
       },
       {
+        method: 'GET',
+        path: '/panel/api/nodes/probeHistory/:id',
+        summary:
+          'Recent probe results retained in panel memory for one node, oldest first (up to 100, cleared on restart). Optional hours query limits the window and defaults to 24.',
+        params: [
+          { name: 'id', in: 'path', type: 'number', desc: 'Node ID.' },
+          {
+            name: 'hours',
+            in: 'query',
+            type: 'integer',
+            desc: 'How many hours back to return. Defaults to 24; capped at 168.',
+            optional: true,
+            defaultValue: 24,
+          },
+        ],
+        response:
+          '{\n  "success": true,\n  "obj": [\n    { "time": 1700000000, "ms": 42, "ok": true },\n    { "time": 1700000010, "ms": 0, "ok": false, "error": "probe failed: connection refused" }\n  ]\n}',
+      },
+      {
         method: 'POST',
         path: '/panel/api/nodes/restartXray/:id',
         summary:

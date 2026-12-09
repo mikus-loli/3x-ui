@@ -1412,6 +1412,15 @@
         "apiAddress": "Panel API address",
         "target": "Target",
         "testIntro": "Test the connection before saving. The wizard saves only after the test succeeds."
+      },
+      "probeHistory": {
+        "title": "延遲歷史",
+        "empty": "暫無測速記錄",
+        "average": "平均",
+        "successRate": "成功率",
+        "latest": "最新",
+        "failed": "探測失敗",
+        "error": "錯誤"
       }
     },
     "settings": {

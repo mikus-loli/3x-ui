@@ -1412,6 +1412,15 @@
         "apiAddress": "Panel API address",
         "target": "Target",
         "testIntro": "Test the connection before saving. The wizard saves only after the test succeeds."
+      },
+      "probeHistory": {
+        "title": "Gecikme geçmişi",
+        "empty": "Henüz hız testi kaydı yok",
+        "average": "Ortalama",
+        "successRate": "Başarı oranı",
+        "latest": "En son",
+        "failed": "Prob başarısız",
+        "error": "Hata"
       }
     },
     "settings": {

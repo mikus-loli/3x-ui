@@ -1412,6 +1412,15 @@
         "apiAddress": "Panel API address",
         "target": "Target",
         "testIntro": "Test the connection before saving. The wizard saves only after the test succeeds."
+      },
+      "probeHistory": {
+        "title": "История задержки",
+        "empty": "Записей проверки скорости пока нет",
+        "average": "Среднее",
+        "successRate": "Доля успешных",
+        "latest": "Последняя",
+        "failed": "Проверка не удалась",
+        "error": "Ошибка"
       }
     },
     "settings": {

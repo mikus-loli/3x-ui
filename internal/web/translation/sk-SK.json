@@ -1539,6 +1539,15 @@
         "apiAddress": "Panel API address",
         "target": "Target",
         "testIntro": "Test the connection before saving. The wizard saves only after the test succeeds."
+      },
+      "probeHistory": {
+        "title": "História odozvy",
+        "empty": "Zatiaľ žiadne záznamy o testovaní rýchlosti",
+        "average": "Priemer",
+        "successRate": "Miera úspešnosti",
+        "latest": "Najnovšie",
+        "failed": "Kontrola zlyhala",
+        "error": "Chyba"
       }
     },
     "settings": {

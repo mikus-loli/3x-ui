@@ -832,6 +832,7 @@ func (s *NodeService) Delete(id int) error {
 		mgr.InvalidateNode(id)
 	}
 	invalidateNodeOnlinePolls(id)
+	nodeProbeHistory.drop(id)
 	for _, metric := range NodeMetricKeys {
 		nodeMetrics.drop(nodeMetricKey(id, metric))
 	}
@@ -1317,6 +1318,14 @@ const maxProbeBodyBytes = 1 << 20 // 1 MiB
 const maxPanelGuidLen = 64
 
 func (s *NodeService) probe(ctx context.Context, n *model.Node, proxyURL string, online bool) (HeartbeatPatch, error) {
+	patch, err := s.probeOnce(ctx, n, proxyURL, online)
+	if !online {
+		recordNodeProbe(n.Id, patch, err)
+	}
+	return patch, err
+}
+
+func (s *NodeService) probeOnce(ctx context.Context, n *model.Node, proxyURL string, online bool) (HeartbeatPatch, error) {
 	patch := HeartbeatPatch{LastHeartbeat: time.Now().Unix()}
 
 	addr, err := netsafe.NormalizeHost(n.Address)

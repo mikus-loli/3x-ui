@@ -1412,6 +1412,15 @@
         "apiAddress": "面板接口地址",
         "target": "目标地址",
         "testIntro": "先测试连通再保存；只有测试成功才会保存节点。"
+      },
+      "probeHistory": {
+        "title": "延迟历史",
+        "empty": "暂无测速记录",
+        "average": "平均",
+        "successRate": "成功率",
+        "latest": "最新",
+        "failed": "探测失败",
+        "error": "错误"
       }
     },
     "settings": {

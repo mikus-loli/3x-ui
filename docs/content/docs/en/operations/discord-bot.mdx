@@ -87,8 +87,8 @@ Alerts are sent as Discord Embeds with color coding and relevant diagnostics:
 | `xray.crash` | 🔴 Red | Xray-core crashed; includes reason and timestamp |
 | `outbound.down` | 🔴 Red | Outbound connectivity test failed |
 | `outbound.up` | 🟢 Green | Outbound connectivity restored |
-| `node.down` | 🔴 Red | Remote sub-node offline or unreachable |
-| `node.up` | 🟢 Green | Remote sub-node reconnected and healthy |
+| `node.down` | 🔴 Red | Agent stopped reporting — no heartbeat for 45 seconds |
+| `node.up` | 🟢 Green | Agent resumed reporting |
 | `cpu.high` | 🟠 Orange | Host CPU usage exceeded configured threshold (`discordCpu`) |
 | `memory.high` | 🟠 Orange | Host memory usage exceeded configured threshold (`discordMemory`) |
 | `login.attempt` | 🟢 / 🔴 | Web panel login attempt with username, IP, and status |

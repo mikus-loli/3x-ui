@@ -19,17 +19,12 @@ function renderGroups(onAssign = vi.fn(async () => true)) {
   renderWithProviders(
     <NodeList
       nodes={nodes}
-      selectedIds={[]}
-      onSelectionChange={noop}
-      onAdd={noop}
-      onMtls={noop}
+      onAddAgent={noop}
       onEdit={noop}
       onDelete={noop}
-      onProbe={noop}
       onToggleEnable={noop}
-      onUpdateNode={noop}
-      onUpdateSelected={noop}
       onRestart={noop}
+      onReenroll={noop}
       onAssignGroups={onAssign}
     />,
   );

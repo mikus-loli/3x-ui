@@ -4,7 +4,6 @@ export type Category = string;
 export type Counts = InboundSummaryCounts;
 export type DeletePendingReason = string;
 export type GeoKind = string;
-export type MasterClientCertProvider = unknown;
 export type OnlineAPISupport = number;
 export type ProcessState = string;
 export type Protocol = string;
@@ -1091,29 +1090,6 @@ export interface InboundInfoPage {
   totalPeers: number;
 }
 
-export interface InboundMovePreview {
-  clientCount: number;
-  inboundId: number;
-  port: number;
-  snapshotDigest: string;
-  sourceAddress: string;
-  sourceName: string;
-  sourceNodeId: number;
-  targetAddress: string;
-  targetName: string;
-  targetNodeId: number;
-  wasEnabled: boolean;
-}
-
-export interface InboundMoveStatus {
-  inboundId: number;
-  operationId: string;
-  phase: string;
-  sourceNodeId: number;
-  step: string;
-  targetNodeId: number;
-}
-
 export interface InboundOption {
   awgServer?: ServerSettings | null;
   enable: boolean;
@@ -1295,23 +1271,6 @@ export interface Node {
   xrayVersion: string;
 }
 
-export interface NodeClientTraffic {
-  down: number;
-  email: string;
-  enable: boolean;
-  expiryTime: number;
-  id: number;
-  inboundId: number;
-  lastOnline: number;
-  reset: number;
-  resetCount: number;
-  resetDay: number;
-  resetMax: number;
-  resetWeekday: number;
-  total: number;
-  up: number;
-}
-
 export interface NodeFleetCounts {
   activeCount: number;
   clientCount: number;
@@ -1325,12 +1284,6 @@ export interface NodeFleetCounts {
 export interface NodeGroupAssignment {
   group: string;
   ids: number[];
-}
-
-export interface NodeInboundTraffic {
-  down: number;
-  id: number;
-  up: number;
 }
 
 export interface NodeMasterView {
@@ -1376,16 +1329,6 @@ export interface NodeOverview {
   nodes: NodeView | null[];
 }
 
-export interface NodeSnapshotAttachment {
-  email: string;
-  inboundId: number;
-}
-
-export interface NodeSnapshotStructure {
-  attachments: NodeSnapshotAttachment[];
-  inbounds: Inbound | null[];
-}
-
 export interface NodeTelemetry {
   cpuPct?: number | null;
   load1?: number | null;
@@ -1404,19 +1347,6 @@ export interface NodeTelemetry {
   tcpCount?: number | null;
   udpCount?: number | null;
   uptimeSecs?: number | null;
-}
-
-export interface NodeTrafficSnapshotV1 {
-  activeInboundTree: Record<string, string[]>;
-  clients: NodeClientTraffic[];
-  inboundTraffic: NodeInboundTraffic[];
-  lastOnlineMap: Record<string, number>;
-  onlineEmails: string[];
-  onlineTree: Record<string, string[]>;
-  revision: string;
-  structure?: NodeSnapshotStructure | null;
-  structureRevision?: string;
-  version: number;
 }
 
 export interface NodeView {
@@ -1510,20 +1440,6 @@ export interface PeerActivity {
   up: number;
 }
 
-export interface ProbeResultUI {
-  cpuPct: number;
-  error: string;
-  latencyMs: number;
-  memPct: number;
-  panelVersion: string;
-  status: string;
-  unavailableMetrics?: string[];
-  uptimeSecs: number;
-  xrayError: string;
-  xrayState: string;
-  xrayVersion: string;
-}
-
 export interface Readiness {
   blockers: Blocker[];
   installCommand: string;
@@ -1578,15 +1494,6 @@ export interface RealityWatchStatus {
   serverNames: string[];
   spares: string[];
   target: string;
-}
-
-export interface RemoteInboundOption {
-  id: number;
-  listen: string;
-  port: number;
-  protocol: Protocol;
-  remark: string;
-  tag: string;
 }
 
 export interface ServerSettings {

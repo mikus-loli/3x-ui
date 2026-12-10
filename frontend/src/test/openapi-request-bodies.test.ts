@@ -44,9 +44,6 @@ describe('generated OpenAPI request bodies', () => {
     expect(login.schema.properties).toHaveProperty('username');
     expect(login.schema.required).toEqual(['username', 'password']);
 
-    const json = requestBody('/panel/api/inbounds/pushClientTraffics').content['application/json'];
-    expect(json.schema.properties).toHaveProperty('traffics');
-
     const form = requestBody('/panel/api/inbounds/import').content[
       'application/x-www-form-urlencoded'
     ];

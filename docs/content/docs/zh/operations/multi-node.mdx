@@ -1,75 +1,144 @@
 ---
-title: 多节点与受管主机
-description: 通过 API 令牌或 mTLS 信任、心跳检测以及针对每个入站的主机覆盖，从一个主控面板统一管理多个 3x-ui 面板并定制订阅。
+title: Agent 节点与受管主机
+description: 用一个面板集中管理多台服务器：x-ui-agent 拉取 Xray 配置、守护本地 Xray，并回传流量与系统指标；同时支持为订阅配置每个入站的主机覆盖。
 icon: Boxes
 ---
 
-3x-ui 可以从单个主控面板管理**多台服务器**，并借助**受管主机**覆盖每个入站在订阅中的通告方式。
+3x-ui 可以从单个面板管理**多台服务器**。被管理的服务器不再运行面板，只运行轻量的
+`xui-agent` 进程和一个 `xray` 二进制。Agent 与面板保持一条出站 HTTPS 连接，拉取面板为
+该节点渲染的 Xray 配置，守护本地的 `xray` 子进程，并每隔几秒回传流量与系统指标。
 
-## 节点
+节点从不监听管理流量，因此不需要入站的 panel 端口、防火墙放行、API 令牌、证书或端口转发。
+配置的唯一来源始终是面板。
 
-**节点**是另一个由你的主控面板通过其 API 管理的 3x-ui 面板。主控会轮询每个节点，并在一处集中展示其状态、版本、CPU/内存、运行时间和流量。
+## 节点的工作原理
 
-### 添加节点
+- **配置向下流动。** 分配给节点的入站与客户端由面板渲染。任何修改都会把该节点的配置标记为
+  dirty，Agent 在下一次同步（默认每 5 秒）时应用新版本。
+- **计数向上流动。** 每次同步都会带回入站与按客户端的流量增量、在线邮箱、活跃入站标签、
+  Xray 状态与版本、CPU/内存、运行时间与网络计数。每批数据带有单调递增的样本 ID，
+  因此重试的批次只会被计入一次。
+- **命令以队列下发。** 重启节点 Xray 会写入一条命令，Agent 执行后在下一次同步确认。
+  重启不会直接打进节点。
+- **注册是一次性的。** 创建节点时生成一次性令牌；首次同步用它换取该节点的专属密钥，
+  面板只保存该密钥的 SHA-256 哈希。
 
-提供节点的连接信息：
-
-| 字段              | 说明                                                                  |
-| ----------------- | --------------------------------------------------------------------- |
-| **Name**          | 唯一标签（例如 `de-fra-1`）。                                          |
-| **Scheme**        | `https`（默认）或 `http`。                                            |
-| **Address / Port**| 节点面板的主机和端口。                                                |
-| **Base path**     | 节点的 Web 基础路径。                                                  |
-| **API token**     | 在节点上创建的 Bearer 令牌（mTLS 模式下可选，但**更新面板**需要 `node-admin` 令牌）。 |
-| **TLS verify**    | `verify`（默认）、`skip`、`pin`（固定证书 SHA-256）或 `mtls`。        |
-| **Inbound sync**  | `all` 入站，或按标签 `selected`。                                     |
-| **Outbound tag**  | 可选地**通过**指定的出站到达节点（出口桥接）。                        |
-
-当你添加或测试节点时，主控会验证其可达性。随后它每隔几秒发送一次**心跳**，更新节点的状态（`online` / `offline`）并发出 `node.up` / `node.down` 事件（参见 [Telegram 机器人](/docs/operations/telegram-bot) 与 [Discord 机器人](/docs/operations/discord-bot)）。
-
-<Callout type="info">
-  节点通过每个面板稳定的 GUID 来标识，因此节点在重启后仍能保持其身份。节点本身也可以管理更多节点——主控会将这些以只读的**传递性**子节点形式呈现（Node 1 → Node 2 → Node 3）。
+<Callout type="warn">
+  不再支持把另一块面板当作节点、通过 API 令牌或 mTLS 客户端证书来管理，也不再有节点链与
+  传递式子节点。节点必须运行 `x-ui-agent`。升级前请删除旧的面板节点，改用 Agent 重新注册。
 </Callout>
 
-### 主控与节点之间的双向 TLS（mTLS）
-
-若要获得最强的信任，请使用 `tlsVerifyMode = mtls`（需要 `https`）：
+## 注册 Agent 节点
 
 <Steps>
 
 <Step>
-### 获取主控的 CA
+### 在面板上创建节点
 
-在主控上获取其节点认证 CA 证书（CA 私钥永远不会离开面板）。
+打开 **节点（Nodes）**，选择 **添加 Agent 节点**，填写名称以及可选的节点组和备注。
+面板会显示一次性注册令牌、过期时间（24 小时）以及可直接粘贴的 `config.json`。
 </Step>
 
 <Step>
-### 在节点上信任该 CA
+### 在服务器上安装 Agent
 
-将该 CA 粘贴到节点的“受信任 CA”设置中。它会在节点下次重启时生效。
+发布包中 `xui-agent` 二进制与 `x-ui` 放在一起；源码仓库可用 `make build-agent` 构建。
+把 `xui-agent` 与一个 `xray` 二进制复制到节点，然后写入生成的配置：
+
+```json
+{
+  "server": "https://panel.example.com",
+  "token": "<一次性注册令牌>",
+  "dataDir": "/etc/x-ui-agent",
+  "xrayPath": "/etc/x-ui-agent/bin/xray",
+  "logLevel": "warning"
+}
+```
+
+```bash
+xui-agent -config /etc/x-ui-agent/config.json
+```
+
+用 systemd 运行它，主机重启后会随之启动：
+
+```bash
+sudo tee /etc/systemd/system/x-ui-agent.service >/dev/null <<'UNIT'
+[Unit]
+Description=3x-ui agent node
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/xui-agent -config /etc/x-ui-agent/config.json
+Restart=always
+RestartSec=3
+LimitNOFILE=1048576
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+sudo systemctl daemon-reload && sudo systemctl enable --now x-ui-agent
+```
+
+当面板带有 base path 时，`server` 必须一并包含。首次同步完成注册，并把该节点的密钥保存在
+`/etc/x-ui-agent/state.json`；之后的启动只需要 `server` 与 `dataDir`。省略 `xrayPath` 时
+默认使用 `<dataDir>/bin/xray`，geo 数据文件从该二进制所在目录读取
+（`XRAY_LOCATION_ASSET`）。日志写入 `<dataDir>/logs`。
+
+如果面板位于使用私有 CA 的反向代理之后，把 `caCertFile` 指向该 CA；`insecureSkipTls`
+会关闭证书校验，仅限测试使用。`certFile` 与 `keyFile` 可在代理要求时附加客户端证书。
 </Step>
 
 <Step>
-### 将节点切换到 mTLS
+### 确认节点正在提供服务
 
-将节点的 TLS 验证模式设置为 `mtls`。现在主控将出示客户端证书而非 API 令牌。
-
-<Callout type="warn">
-  通过 mTLS 连接且未提供令牌的节点只具有 `node-sync` 权限范围，无法执行**更新面板**（节点返回 HTTP 403，“this API token is not permitted to access this endpoint”）。要从主控更新此类节点，请在节点上创建具有 `node-admin` 权限范围的 API 令牌，并将其填入主控中该节点的 **API token** 字段。TLS 验证模式保持为 `mtls`。
-</Callout>
+节点会在一个同步周期内上线。其行内显示 Agent 版本、Xray 状态、CPU/内存、运行时间与流量。
+如果 Agent 无法启动 Xray，报错会一直显示在该行上，节点的其余部分继续同步。
 </Step>
 
 </Steps>
 
+## 管理入站与客户端
+
+在入站表单中把入站分配给节点，之后由面板渲染并下发。只有 Xray 原生代理协议可以放在 Agent
+节点上——VLESS、VMess、Trojan、Shadowsocks、Hysteria2、WireGuard 和 MASQUE；sidecar 协议
+（MTProto、TUIC、AmneziaWG）与 HTTP/Mixed 入站只能留在面板主机上。入站的客户端请在面板上
+创建、修改和删除——不要直接在节点本地修改已应用的配置，下一次同步会覆盖它。
+
+重启 Xray 会作为命令排队，由 Agent 确认执行。节点上没有需要重启或升级的面板：升级 Agent
+就是替换二进制并重启其服务。
+
+<Callout type="info">
+  禁用 Agent 节点会通知 Agent 停止本地 Xray 进程并丢弃流量基准，而 Agent 继续同步。
+  重新启用会用最后一次应用的配置重启 Xray。如果 Agent 未能在令牌过期前完成注册，
+  或者主机被重建、`state.json` 丢失，请从该节点行重新签发注册令牌。
+</Callout>
+
+## 指标、历史与分组
+
+节点页面集中展示每个 Agent 的状态、Agent 与 Xray 版本、CPU/内存、运行时间、实时网速、
+流量总量与在线数。每个节点保留自己的指标历史，行可以分组并手动排序。当 Agent 开始或停止
+同步时会触发 `node.up` / `node.down` 事件，用于
+[Telegram 机器人](/docs/operations/telegram-bot) 与
+[Discord 机器人](/docs/operations/discord-bot) 的告警。
+
+## 流量计费
+
+Agent 回传的流量与在线状态会并入面板自身的计数器。样本 ID 让重放保持幂等：已经计入但回包
+丢失的批次不会被重复计费。节点离线时，面板保留最后一次提交的样本，并在该行显示数据陈旧；
+离线期间的修改会保持 dirty，节点恢复后应用。
+
 ## 受管主机
 
-**受管主机**是附加到入站上的覆盖端点。在订阅时，每个启用的主机会以其自己的地址、端口、TLS、SNI、主机头、路径等渲染出一条额外的分享链接 / 代理——取代旧的“外部代理”列表。可用于：
+**受管主机**是附加到入站上的覆盖端点。在订阅时，每个启用的主机会以其自己的地址、端口、TLS、
+SNI、主机头、路径等渲染出一条额外的分享链接 / 代理——取代旧的“外部代理”列表。可用于：
 
 - 通过 **CDN**（Cloudflare）以不同的地址/SNI 为入站做前置，
 - 为单个入站通告**多个域名**或按地区划分的端点，
 - 为每个端点调整 ALPN、指纹、ECH 或 mux。
 
-每个主机都有一个备注（支持相同的[模板变量](/docs/config/share-links#remark-template-variables)）、一个启用开关、一个排序顺序，并且可以**从特定订阅格式中排除**或**限定到特定节点**。
+每个主机都有一个备注（支持相同的[模板变量](/docs/config/share-links#remark-template-variables)）、
+一个启用开关、一个排序顺序，并且可以**从特定订阅格式中排除**或**限定到特定节点**。
 
 <Callout type="info">
   将地址/端口指向 CDN 的主机让你能够在客户端通过 CDN 边缘连接的同时，保持真实服务器地址的私密性。
@@ -80,4 +149,5 @@ icon: Boxes
 <Cards>
   <Card title="出站与路由" href="/docs/operations/outbounds-routing" description="WARP、NordVPN、出站订阅以及路由。" />
   <Card title="订阅" href="/docs/config/subscription" description="主机如何塑造订阅输出。" />
+  <Card title="故障排查" href="/docs/help/troubleshooting" description="诊断离线或无法应用配置的节点。" />
 </Cards>

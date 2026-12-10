@@ -1742,9 +1742,6 @@ func (s *XrayService) restartXrayFromLocked(isForce bool, origin, trigger XrayOr
 		}
 		if dropSessions && !isForce {
 			event.Reason = string(hotClientsRemoved)
-			if origin == XrayOriginInboundMoveCompleted {
-				event.Reason = string(origin)
-			}
 		}
 		if hasTLSInbound && xray.CheckConfig(xray.GetBinaryPath(), xrayConfig) != nil {
 			const refused = "Xray rejected the candidate configuration with TLS inbounds during preflight"
@@ -1767,10 +1764,6 @@ func (s *XrayService) restartXrayFromLocked(isForce bool, origin, trigger XrayOr
 			event.StopResult = "already_exited"
 		default:
 			event.StopResult = "failed"
-			if origin == XrayOriginInboundMoveCompleted {
-				event.Event, event.Reason = "restart_failed", "stop_failed"
-				return stopErr
-			}
 		}
 	} else if conflicts := bindConflicts(xrayConfig, nil); len(conflicts) > 0 {
 		// Nothing is running to protect and the core is the authority on what it

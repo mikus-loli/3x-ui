@@ -23,8 +23,8 @@ func (s *InboundService) GetAllInboundClientIps() ([]model.InboundClientIps, err
 	return ips, err
 }
 
-// nodeHostedEmails is every client one node serves, its descendants' included.
-// Per-node pushes are scoped to it so their cost tracks the node, not the fleet.
+// nodeHostedEmails is every client one node serves.
+// Per-node work is scoped to it so its cost tracks the node, not the fleet.
 func nodeHostedEmails(db *gorm.DB, nodeID int) ([]string, error) {
 	var emails []string
 	err := db.Model(&model.NodeClientTraffic{}).Where("node_id = ?", nodeID).Pluck("email", &emails).Error

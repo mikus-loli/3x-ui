@@ -9,7 +9,6 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"github.com/mhsanaei/3x-ui/v3/internal/database/inboundmove"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/runtime"
@@ -51,7 +50,6 @@ const (
 	nodeClientDelta nodeConfigWork = iota
 	nodeFullClientDelete
 	nodeFullReconcile
-	nodeInboundMoveAdmission
 )
 
 func reserveNodeConfigTurn(nodeID, inboundID int, work nodeConfigWork) *nodeConfigTurn {
@@ -203,11 +201,8 @@ func (m *inboundClientMutation) commitThen(inbound *model.Inbound, work nodeConf
 			Select("id", "node_id").Take(&stored, inbound.Id).Error; err != nil {
 			return err
 		}
-		if err := inboundmove.CheckInboundFence(tx.Statement.Context, tx, inbound.Id); err != nil {
-			return err
-		}
 		if differentInboundHosts(inbound.NodeID, stored.NodeID) {
-			return inboundmove.ErrIdentityMismatch
+			return ErrInboundHostChanged
 		}
 		return write(tx)
 	}
@@ -272,15 +267,9 @@ func (m *inboundClientMutation) push(s *ClientService, rt runtime.Runtime, inbou
 	defer m.turn.queue.releaseLive()
 	ctx, cancel := nodePushContext()
 	defer cancel()
-	complete := false
-	defer func() {
-		if remote, ok := rt.(*runtime.Remote); ok && !complete && m.turn.work != nodeFullClientDelete {
-			remote.ForgetPushedInbound(inbound.Tag)
-		}
-	}()
 	started := time.Now()
 	var batch nodeClientBatch
-	complete = apply(ctx, &batch)
+	complete := apply(ctx, &batch)
 	s.recordClientNodePush(nodeID, complete || batch.err != nil || batch.result.DownstreamPending, batch.result, batch.err)
 	if batch.err != nil {
 		logger.Warning("Error applying clients on", rt.Name(), ":", batch.err)

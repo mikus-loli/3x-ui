@@ -1,10 +1,12 @@
 package service
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -14,6 +16,8 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/agentproto"
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
+	"github.com/mhsanaei/3x-ui/v3/internal/eventbus"
+	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 	"github.com/mhsanaei/3x-ui/v3/internal/xray"
 )
 
@@ -93,6 +97,39 @@ func (s *AgentService) Enroll(req *AgentEnrollRequest, remoteIP string) (*AgentE
 	}, nil
 }
 
+// publishAgentEvent reports an agent presence transition once, with the same
+// payload shape subscribers already handle for panel-node health events.
+func (s *AgentService) publishAgentEvent(kind eventbus.EventType, n model.Node, meta map[string]any) {
+	if eventBus == nil {
+		return
+	}
+	name := n.Name
+	if name == "" {
+		name = fmt.Sprintf("node-%d", n.Id)
+	}
+	eventBus.Publish(eventbus.Event{
+		Type:   kind,
+		Source: name,
+		Data: &eventbus.NodeHealthData{
+			NodeId:    n.Id,
+			XrayState: metaString(meta, "xray_state"),
+			XrayError: metaString(meta, "xray_error"),
+		},
+	})
+	if kind == eventbus.EventNodeUp {
+		if _, err := s.nodeService.SetDownNotified(context.Background(), &n, false); err != nil {
+			logger.Warning("agent sync: clear down-notified for node", n.Id, "failed:", err)
+		}
+	}
+}
+
+func metaString(meta map[string]any, key string) string {
+	if v, ok := meta[key].(string); ok {
+		return v
+	}
+	return ""
+}
+
 func (s *AgentService) Sync(req *AgentSyncRequest, secret string) (*AgentSyncResponse, error) {
 	if req.NodeId <= 0 {
 		return nil, errors.New("invalid node")
@@ -107,6 +144,7 @@ func (s *AgentService) Sync(req *AgentSyncRequest, secret string) (*AgentSyncRes
 	}
 
 	now := time.Now()
+	cameOnline := n.Enable && n.Status != "online"
 	if err := s.ackCommands(n.Id, req.AckedCommandIds); err != nil {
 		return nil, err
 	}
@@ -143,6 +181,9 @@ func (s *AgentService) Sync(req *AgentSyncRequest, secret string) (*AgentSyncRes
 	}
 	if err := db.Model(&model.Node{}).Where("id = ?", n.Id).Updates(meta).Error; err != nil {
 		return nil, err
+	}
+	if cameOnline {
+		s.publishAgentEvent(eventbus.EventNodeUp, n, meta)
 	}
 
 	resp := &AgentSyncResponse{

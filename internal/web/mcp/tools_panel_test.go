@@ -5,16 +5,7 @@ import "testing"
 var panelToolCases = []toolCase{
 	{name: "list_nodes", tool: "list_nodes", wantMethod: "GET", wantPath: "/panel/api/nodes/list"},
 	{name: "get_node", tool: "get_node", args: map[string]any{"id": 4}, wantMethod: "GET", wantPath: "/panel/api/nodes/get/4"},
-	{
-		name: "save_node add", tool: "save_node", args: map[string]any{"node": map[string]any{"name": "n1", "address": "10.0.0.2", "port": 2053, "apiToken": "t"}},
-		wantMethod: "POST", wantPath: "/panel/api/nodes/add", wantBody: `{"name":"n1","address":"10.0.0.2","port":2053,"apiToken":"t"}`,
-	},
-	{
-		name: "save_node update", tool: "save_node", args: map[string]any{"id": 4, "node": map[string]any{"name": "n1", "address": "10.0.0.2", "port": 2053}},
-		wantMethod: "POST", wantPath: "/panel/api/nodes/update/4", wantBody: `{"name":"n1","address":"10.0.0.2","port":2053}`,
-	},
 	{name: "delete_node", tool: "delete_node", args: map[string]any{"id": 4}, wantMethod: "POST", wantPath: "/panel/api/nodes/del/4"},
-	{name: "probe_node", tool: "probe_node", args: map[string]any{"id": 4}, wantMethod: "POST", wantPath: "/panel/api/nodes/probe/4"},
 
 	{name: "list_hosts all", tool: "list_hosts", wantMethod: "GET", wantPath: "/panel/api/hosts/list"},
 	{name: "list_hosts by inbound", tool: "list_hosts", args: map[string]any{"inbound_id": 7}, wantMethod: "GET", wantPath: "/panel/api/hosts/byInbound/7"},

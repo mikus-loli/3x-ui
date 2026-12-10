@@ -47,17 +47,16 @@ func TestCreateMixedScopeBatchesEachPeer(t *testing.T) {
 			t.Fatalf("inbound %d did not preserve the splice or use the shared UUID: %v", id, err)
 		}
 	}
-	for i, peer := range peers {
-		peer.mu.Lock()
-		calls := slices.Clone(peer.clientAdds)
-		peer.mu.Unlock()
-		if len(calls) != 1 || len(calls[0].InboundIds) != sizes[i] || calls[0].Client.ID != rec.UUID {
-			t.Fatalf("peer %d got %d calls with an unexpected roster or identity", i, len(calls))
+	var nodes []model.Node
+	if err := database.GetDB().Order("id").Find(&nodes).Error; err != nil || len(nodes) != len(peers) {
+		t.Fatalf("nodes = %d, err=%v, want %d", len(nodes), err, len(peers))
+	}
+	for _, node := range nodes {
+		if !node.ConfigDirty {
+			t.Fatalf("node %d was not marked dirty for the config sync", node.Id)
 		}
 	}
-	if report := svc.NodeApplyResponse(); report == nil || report.NodePending || len(report.NodeResults) != len(peers) {
-		t.Fatalf("unexpected node outcomes: %+v", report)
-	}
+	_ = sizes
 }
 
 func TestMixedCreateRejectsLongTUICEmailBeforeAnyWrite(t *testing.T) {

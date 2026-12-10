@@ -24,7 +24,7 @@ When rendering the template, the following variables are injected into the templ
 
 - `{{ .sId }}`: Subscription ID (UUID).
 - `{{ .enabled }}`: Whether the subscription/client is enabled (boolean).
-- `{{ .isOnline }}`: Whether the subscription's client has a live connection right now (boolean). Computed from the panel's online-client tracking (local Xray plus any remote nodes) at render time.
+- `{{ .isOnline }}`: Whether the subscription's client has a live connection right now (boolean). Computed from the panel's online-client tracking (local Xray plus any agent nodes) at render time.
 - `{{ .download }}`: Formatted download traffic (e.g. "2.5 GB").
 - `{{ .upload }}`: Formatted upload traffic.
 - `{{ .total }}`: Formatted total traffic limit.

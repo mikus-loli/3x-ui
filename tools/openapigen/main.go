@@ -114,8 +114,6 @@ func run(root, outDir string) error {
 			Path: resolveRel(root, "internal/web/service"),
 			StructAllow: setOf(
 				"InboundOption",
-				"InboundMovePreview",
-				"InboundMoveStatus",
 				"InboundInfoPage",
 				"NetworkInterfaceOption",
 				"NetworkInterfacesResponse",
@@ -166,7 +164,6 @@ func run(root, outDir string) error {
 				"NodeOverview",
 				"NodeMasterView",
 				"NodeFleetCounts",
-				"ProbeResultUI",
 				"RealityScanResult",
 				"RealityWatchEntry",
 				"RealityWatchEvent",

@@ -94,7 +94,7 @@ ID 的所有客户端。订阅 ID 就是邀请码，因此请保持其足够长�
   | `memory.high`   | 内存超过 `tgMemory` 百分比（默认 80）                   |
   | `xray.crash`    | Xray-core 崩溃                                          |
   | `outbound.down` / `outbound.up` | 某个出站断开 / 恢复                      |
-  | `node.down` / `node.up`         | 某个节点下线 / 重新上线                  |
+  | `node.down` / `node.up`         | 某个 Agent 停止上报 / 恢复上报            |
 
 提醒的提前时间由 `expireDiff`（到期前的天数）和 `trafficDiff`
 （剩余配额的 GB 数）决定；两者默认均为 `0`（关闭）。

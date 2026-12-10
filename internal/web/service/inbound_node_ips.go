@@ -231,13 +231,10 @@ func (s *InboundService) RecordLocalClientIps(panelGuid string, observed map[str
 	return upsertNodeClientIps(panelGuid, observed)
 }
 
-// MergeClientIpsByGuid folds a node's guid-keyed attribution report (its own
-// panelGuid subtree plus any descendants) into the local table, preserving which
-// physical node each IP is on across a chain. When node is non-nil and its own
-// panelGuid is ambiguous (shared with another node or the master — a cloned
-// server), the node's own subtree is remapped to its node-unique key so two
-// clones don't collapse into one attribution row; descendant subtrees keep their
-// distinct GUIDs. A nil node merges the report verbatim.
+// MergeClientIpsByGuid folds a node's guid-keyed attribution report into the local
+// table. When node is non-nil and its own panelGuid is ambiguous (shared with
+// another node or the master — a cloned server), the report is remapped to the
+// node-unique key so two clones don't collapse into one attribution row.
 func (s *InboundService) MergeClientIpsByGuid(node *model.Node, trees map[string]map[string][]model.ClientIpEntry) error {
 	return mergeClientIpsByGuid(database.GetDB(), node, trees, false)
 }

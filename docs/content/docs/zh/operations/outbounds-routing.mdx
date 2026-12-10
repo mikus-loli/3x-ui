@@ -97,7 +97,7 @@ NordVPN 凭据刷新该出站内嵌的私钥。登出只清除保存的凭据，
 同一 hostname 不能添加两次。登出只清除保存的 token；删除出站请在出站列表里操作。
 Reset 或删除出站不会撤销 PIA 账户侧的 WireGuard peer。
 
-密码不落库。PIA API token 与节点 API token 共用 `NODE_TOKEN_ENCRYPTION`。
+密码不落库。PIA API token 是受 `NODE_TOKEN_ENCRYPTION` 保护的已保存凭据。
 若在未重新登录 PIA 的情况下淘汰旧的 `XUI_NODE_TOKEN_KEY`，Add/Reset 会失败，直到再次登录。
 对端 `allowedIPs` 仅为 `0.0.0.0/0`（IPv4）。
 

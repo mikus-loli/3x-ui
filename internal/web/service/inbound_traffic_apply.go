@@ -7,7 +7,6 @@ import (
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
-	"github.com/mhsanaei/3x-ui/v3/internal/web/runtime"
 	"github.com/mhsanaei/3x-ui/v3/internal/xray"
 
 	"gorm.io/gorm"
@@ -106,9 +105,6 @@ func (s *InboundService) applyTrafficRemotePlans(plans []trafficInboundUpdatePla
 			rt, push, _, err := s.nodePushPlan(&plan.newInbound)
 			if err == nil && push {
 				err = rt.UpdateInbound(ctx, &plan.oldInbound, &plan.newInbound)
-				if remote, ok := rt.(*runtime.Remote); ok && err != nil {
-					remote.ForgetPushedInbound(plan.newInbound.Tag)
-				}
 			}
 			if err != nil {
 				logger.Debug("traffic post-commit remote apply failed:", err)

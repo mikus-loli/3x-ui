@@ -84,5 +84,4 @@ type UserBatchRuntime interface {
 
 // DepletionSessionDropper coalesces remote client-depletion session drops on capable nodes.
 type DepletionSessionDropper interface {
-	DropDepletedSessions(ctx context.Context, emails []string) error
 }

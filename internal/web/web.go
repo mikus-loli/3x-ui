@@ -16,7 +16,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/amneziawgkern"
@@ -384,16 +383,6 @@ func (s *Server) startTask(restartXray bool, loc *time.Location) {
 
 	s.nodeTrafficJob = job.NewNodeTrafficSyncJob()
 	_, _ = s.cron.AddJob(cadenceNodeTraffic, s.nodeTrafficJob)
-	var moveRunning atomic.Bool
-	_, _ = s.cron.AddFunc("@every 2s", func() {
-		if !moveRunning.CompareAndSwap(false, true) {
-			return
-		}
-		defer moveRunning.Store(false)
-		if err := service.RunOneDisabledInboundMove(s.ctx); err != nil && s.ctx.Err() == nil {
-			logger.Warning("Inbound move paused:", err)
-		}
-	})
 
 	// Outbound subscription auto-refresh (respects per-sub updateInterval)
 	_, _ = s.cron.AddJob(cadenceOutboundSub, job.NewOutboundSubscriptionJob())
@@ -598,16 +587,6 @@ func (s *Server) start(restartXray bool, startTgBot bool) (err error) {
 	// process state) without forcing the runtime package to import service.
 	mgr := runtime.NewManager(s.xrayService.LocalRuntimeDeps())
 	runtime.SetManager(mgr)
-	mgr.SetNodeEgressResolver(&s.settingService)
-	// Supply the master client certificate for nodes in mtls mode. Issued lazily
-	// from the node CA on first use; runtime stays free of a service import.
-	runtime.SetMasterClientCertProvider(func() (tls.Certificate, error) {
-		ck, err := s.settingService.EnsureMasterClientCert()
-		if err != nil {
-			return tls.Certificate{}, err
-		}
-		return tls.X509KeyPair(ck.CertPEM, ck.KeyPEM)
-	})
 
 	engine, err := s.initRouter()
 	if err != nil {
@@ -648,20 +627,6 @@ func (s *Server) start(restartXray bool, startTgBot bool) (err error) {
 		if err == nil {
 			c := &tls.Config{
 				Certificates: []tls.Certificate{cert},
-			}
-			// Opt-in node mTLS: when a trust CA is configured, request and verify
-			// client certs (VerifyClientCertIfGiven keeps browsers working). With
-			// no CA the listener is unchanged.
-			pool, perr := s.settingService.NodeMtlsClientCAPool()
-			switch {
-			case errors.Is(perr, service.ErrNodeMtlsTrustBundleInvalid):
-				logger.Error("Node mTLS is configured but its trust bundle will not parse, so client certificates are not accepted:", perr)
-			case perr != nil:
-				logger.Error("Node mTLS trust bundle could not be read, so client certificates are not accepted:", perr)
-			}
-			if pool != nil {
-				applyNodeMtls(c, pool)
-				logger.Info("Node mTLS enabled: verifying client certificates for the node API")
 			}
 			listener = network.NewAutoHttpsListener(listener)
 			listener = tls.NewListener(listener, c)

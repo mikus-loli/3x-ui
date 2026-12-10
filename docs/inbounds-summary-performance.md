@@ -4,7 +4,7 @@ Phase 5 adds benchmark and replay fixtures. Production remains in legacy mode by
 
 ## Reproduce and capture raw samples
 
-Run from a clean checkout. The HTTP log includes the Git revision and tracked worktree state, Go and database versions, process limits, fixture version, layout, run order, raw sample metrics and errors. The deterministic fixture uses sequential client IDs. The smoke run checks 1,000 shared memberships and an alternate topology with 800 memberships containing disjoint single-inbound clients, a shared remote node and an unsupported Mixed inbound. Each measured response is decoded and checked per inbound after timing. Every paired sample must meet the payload-reduction threshold.
+Run from a clean checkout. The HTTP log includes the Git revision and tracked worktree state, Go and database versions, process limits, fixture version, layout, run order, raw sample metrics and errors. The deterministic fixture uses sequential client IDs. The smoke run checks 1,000 shared memberships and an alternate topology with 800 memberships containing disjoint single-inbound clients, a shared agent node and an unsupported Mixed inbound. Each measured response is decoded and checked per inbound after timing. Every paired sample must meet the payload-reduction threshold.
 
 ```sh
 set -o pipefail

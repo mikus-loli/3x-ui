@@ -174,7 +174,6 @@ func (s *NodeService) countNodeFleet(nodes []*model.Node, selfGUID string, overv
 				complete = false
 			}
 		} else {
-			// The forwarded tree does not report sample coverage for descendants.
 			complete = false
 		}
 		if overview {

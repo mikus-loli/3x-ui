@@ -46,17 +46,3 @@ func (s *NodeService) RestartXray(ctx context.Context, id int) error {
 	defer cancel()
 	return rt.RestartXray(ctx)
 }
-
-func (s *NodeService) RestartPanel(ctx context.Context, id int) error {
-	node, mgr, err := s.restartTarget(id)
-	if err != nil {
-		return err
-	}
-	remote, err := mgr.RemoteFor(node)
-	if err != nil {
-		return err
-	}
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	return remote.RestartPanel(ctx)
-}

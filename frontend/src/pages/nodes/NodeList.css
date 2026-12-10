@@ -95,10 +95,14 @@
 .node-name > span {
   font-weight: 500;
 }
-.node-name .node-group-tag {
-  align-self: flex-start;
-  max-width: 100%;
-  margin: 2px 0;
+.node-name > small.node-address {
+  color: var(--ant-color-text-tertiary);
+  font-family: var(--ant-font-family-code, monospace);
+}
+.node-online-count {
+  margin-inline-start: 6px;
+  color: var(--ant-color-success);
+  font-size: 12px;
 }
 .node-group-rename {
   display: flex;
@@ -160,18 +164,10 @@
   display: inline-grid;
   row-gap: 2px;
 }
-.node-network-direction,
-.node-panel-line,
-.node-address-heading {
+.node-network-direction {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-}
-.node-client-counts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  max-width: 190px;
 }
 @container (width < 720px) {
   .nodes-table .ant-table-content > table {

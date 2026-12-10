@@ -2,16 +2,9 @@ package service
 
 import (
 	"context"
-	"crypto/sha256"
-	"crypto/tls"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"net"
-	"net/http"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -21,11 +14,9 @@ import (
 
 	"github.com/mhsanaei/3x-ui/v3/internal/crypto/nodetoken"
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
-	"github.com/mhsanaei/3x-ui/v3/internal/database/inboundmove"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/common"
-	"github.com/mhsanaei/3x-ui/v3/internal/util/json_util"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/netsafe"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/runtime"
 	"github.com/mhsanaei/3x-ui/v3/internal/xray"
@@ -62,56 +53,6 @@ type HeartbeatPatch struct {
 }
 
 type NodeService struct{}
-
-// FetchCertFingerprint connects to the node over HTTPS without verifying the
-// certificate and returns the leaf certificate's SHA-256 as base64, so the UI
-// can offer a "fetch and pin current certificate" action.
-func (s *NodeService) FetchCertFingerprint(ctx context.Context, n *model.Node) (string, error) {
-	addr, err := netsafe.NormalizeHost(n.Address)
-	if err != nil {
-		return "", err
-	}
-	scheme := n.Scheme
-	if scheme != "http" && scheme != "https" {
-		scheme = "https"
-	}
-	if scheme != "https" {
-		return "", common.NewError("certificate pinning is only available for https nodes")
-	}
-	if n.Port <= 0 || n.Port > 65535 {
-		return "", common.NewError("node port must be 1-65535")
-	}
-	probeURL := &url.URL{
-		Scheme: scheme,
-		Host:   net.JoinHostPort(addr, strconv.Itoa(n.Port)),
-		Path:   normalizeBasePath(n.BasePath) + "panel/api/server/status",
-	}
-	req, err := http.NewRequestWithContext(
-		netsafe.ContextWithAllowPrivate(ctx, n.AllowPrivateAddress),
-		http.MethodGet, probeURL.String(), nil)
-	if err != nil {
-		return "", err
-	}
-	client := &http.Client{
-		Transport: &http.Transport{
-			DialContext:     netsafe.SSRFGuardedDialContext,
-			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, // lgtm[go/disabled-certificate-check]
-		},
-		// The pin must be the certificate of the host asked, not of wherever it redirects.
-		CheckRedirect: runtime.NoCrossHostRedirect,
-	}
-	defer client.CloseIdleConnections()
-	resp, err := client.Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-	if resp.TLS == nil || len(resp.TLS.PeerCertificates) == 0 {
-		return "", common.NewError("node did not present a TLS certificate")
-	}
-	sum := sha256.Sum256(resp.TLS.PeerCertificates[0].Raw)
-	return base64.StdEncoding.EncodeToString(sum[:]), nil
-}
 
 // decryptToken exposes plaintext to callers. Failures blank only this token
 // and surface through LastError instead of dropping the node row.
@@ -425,11 +366,6 @@ func (s *NodeService) normalize(n *model.Node) error {
 		}
 		n.InboundTags = tags
 	}
-	if n.TlsVerifyMode == "pin" {
-		if _, err := runtime.DecodeCertPin(n.PinnedCertSha256); err != nil {
-			return common.NewError(err.Error())
-		}
-	}
 	n.BasePath = normalizeBasePath(n.BasePath)
 	return nil
 }
@@ -701,9 +637,6 @@ func (s *NodeService) UpdateFromRequest(id int, req *NodeMutationRequest) error 
 func (s *NodeService) saveNodeUpdate(db *gorm.DB, id int, updates map[string]any, enable bool) error {
 	var enabledChanged bool
 	if err := db.Transaction(func(tx *gorm.DB) error {
-		if err := inboundmove.GuardNodeMutation(tx, id); err != nil {
-			return err
-		}
 		if err := tx.Model(model.Node{}).Where("id = ?", id).Updates(updates).Error; err != nil {
 			return err
 		}
@@ -721,127 +654,6 @@ func (s *NodeService) saveNodeUpdate(db *gorm.DB, id int, updates map[string]any
 	}
 	return nil
 }
-
-func (s *NodeService) RuntimeNodeFromRequest(id int, req *NodeMutationRequest) (*model.Node, error) {
-	if err := req.validateCredentials(id == 0); err != nil {
-		return nil, err
-	}
-	var n *model.Node
-	if id > 0 {
-		existing, err := s.GetById(id)
-		if err != nil {
-			return nil, err
-		}
-		n = existing
-	} else {
-		n = &model.Node{}
-	}
-	overlay := req.toNode()
-	overlay.Id = id
-	if req.ApiToken == nil {
-		overlay.ApiToken = n.ApiToken
-	}
-	if req.ClearApiToken {
-		overlay.ApiToken = ""
-	}
-	*n = *overlay
-	if err := s.normalize(n); err != nil {
-		return nil, err
-	}
-	if n.ApiToken == "" && n.Enable && n.TlsVerifyMode != "mtls" {
-		return nil, common.NewError("apiToken is required unless mtls is enabled")
-	}
-	return n, nil
-}
-
-func (s *NodeService) NodeFromRequestForCertificate(req *NodeMutationRequest) (*model.Node, error) {
-	if req == nil {
-		return nil, common.NewError("node request is required")
-	}
-	n := req.toNode()
-	if n.Scheme == "" {
-		n.Scheme = "https"
-	}
-	if n.BasePath == "" {
-		n.BasePath = "/"
-	}
-	if err := s.normalize(n); err != nil {
-		return nil, err
-	}
-	return n, nil
-}
-
-// MigrateNodeTokensToActiveKey uses compare-and-swap to avoid clobbering live
-// changes. Current-key rows are skipped; changed and skipped counts are returned.
-func (s *NodeService) MigrateNodeTokensToActiveKey() (int, int, error) {
-	codec := nodetoken.Active()
-	if !codec.Enabled() {
-		return 0, 0, errors.New("node-token encryption is off; set NODE_TOKEN_ENCRYPTION=migration|required and a key first")
-	}
-	db := database.GetDB()
-	var nodes []*model.Node
-	if err := db.Model(model.Node{}).Order("id asc").Find(&nodes).Error; err != nil {
-		return 0, 0, err
-	}
-	changed, skipped := 0, 0
-	for _, n := range nodes {
-		old := n.ApiToken
-		if old == "" {
-			skipped++
-			continue
-		}
-		if codec.EncryptedWithActive(old) {
-			if _, err := codec.Decrypt(n.Id, old); err != nil {
-				return changed, skipped, fmt.Errorf("node %d validate active ciphertext: %w", n.Id, err)
-			}
-			skipped++
-			continue
-		}
-		plain, err := codec.Decrypt(n.Id, old) // plaintext passes through; old-key ciphertext is decrypted
-		if err != nil {
-			return changed, skipped, fmt.Errorf("node %d decrypt: %w", n.Id, err)
-		}
-		enc, err := codec.Encrypt(n.Id, plain)
-		if err != nil {
-			return changed, skipped, fmt.Errorf("node %d encrypt: %w", n.Id, err)
-		}
-		res := db.Model(model.Node{}).Where("id = ? AND api_token = ?", n.Id, old).Update("api_token", enc)
-		if res.Error != nil {
-			return changed, skipped, res.Error
-		}
-		if res.RowsAffected == 1 {
-			changed++
-		} else {
-			skipped++ // raced with a live update; a later run handles it
-		}
-	}
-	return changed, skipped, nil
-}
-
-func (s *NodeService) GetRemoteInboundOptions(ctx context.Context, n *model.Node) ([]runtime.RemoteInboundOption, error) {
-	if err := s.normalize(n); err != nil {
-		return nil, err
-	}
-	if n.OutboundTag == "" {
-		return runtime.NewRemote(n, nil).ListInboundOptions(ctx)
-	}
-	// Mirror ProbeWithOutbound: a node being added/edited has no persistent
-	// egress bridge yet, so route the list call through a temporary one or the
-	// remote panel stays unreachable and the request times out.
-	var options []runtime.RemoteInboundOption
-	var err error
-	s.withOutboundBridge(n.Id, n.OutboundTag, func(proxyURL string) {
-		options, err = runtime.NewRemote(n, staticEgressResolver(proxyURL)).ListInboundOptions(ctx)
-	})
-	return options, err
-}
-
-// staticEgressResolver hands a fixed proxy URL to runtime.NewRemote. An empty
-// string yields a direct connection, so it doubles as the graceful fallback
-// when a temporary bridge can't be built.
-type staticEgressResolver string
-
-func (r staticEgressResolver) NodeEgressProxyURL(int) string { return string(r) }
 
 // EnsureInboundTagAllowed adds a panel-managed inbound's tag to the node's
 // selection when the node syncs in "selected" mode. Without it, the next
@@ -935,9 +747,6 @@ func FilterNodeSnapshot(n *model.Node, snap *runtime.TrafficSnapshot) {
 func (s *NodeService) Delete(id int) error {
 	// Order the attachment check with snapshot adoption on the shared writer.
 	if err := runSerializedTx(func(tx *gorm.DB) error {
-		if err := inboundmove.GuardNodeMutation(tx, id); err != nil {
-			return err
-		}
 		var attached int64
 		if err := tx.Model(&model.Inbound{}).Where("node_id = ?", id).Count(&attached).Error; err != nil {
 			return err
@@ -955,9 +764,6 @@ func (s *NodeService) Delete(id int) error {
 			return err
 		}
 		if err := tx.Where("node_id = ?", id).Delete(&model.NodeClientTraffic{}).Error; err != nil {
-			return err
-		}
-		if err := tx.Where("node_id = ?", id).Delete(&model.NodePendingReset{}).Error; err != nil {
 			return err
 		}
 		if err := tx.Where("node_id = ?", id).Delete(&model.NodePendingDepletion{}).Error; err != nil {
@@ -985,7 +791,6 @@ func (s *NodeService) Delete(id int) error {
 		mgr.InvalidateNode(id)
 	}
 	invalidateNodeOnlinePolls(id)
-	nodeProbeHistory.drop(id)
 	for _, metric := range NodeMetricKeys {
 		nodeMetrics.drop(nodeMetricKey(id, metric))
 	}
@@ -995,9 +800,6 @@ func (s *NodeService) Delete(id int) error {
 func (s *NodeService) SetEnable(id int, enable bool) error {
 	var changed bool
 	if err := runSerializedTx(func(tx *gorm.DB) error {
-		if err := inboundmove.GuardNodeMutation(tx, id); err != nil {
-			return err
-		}
 		var err error
 		changed, err = updateNodeEnable(tx, id, enable)
 		return err
@@ -1025,84 +827,6 @@ func invalidateNodeOnlinePolls(id int) {
 	if process := currentXrayProcess(); process != nil {
 		process.InvalidateNodeOnlinePolls(id)
 	}
-}
-
-// GetWebCertFiles asks a node for its own web TLS certificate/key file paths,
-// used by "Set Cert from Panel" so a node-assigned inbound gets paths that
-// exist on the node rather than the central panel. See issue #4854.
-func (s *NodeService) GetWebCertFiles(id int) (*runtime.WebCertFiles, error) {
-	n, err := s.GetById(id)
-	if err != nil || n == nil {
-		return nil, fmt.Errorf("node not found")
-	}
-	if !n.Enable {
-		return nil, fmt.Errorf("node is disabled")
-	}
-	mgr := runtime.GetManager()
-	if mgr == nil {
-		return nil, fmt.Errorf("runtime manager unavailable")
-	}
-	remote, err := mgr.RemoteFor(n)
-	if err != nil {
-		return nil, err
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	return remote.GetWebCertFiles(ctx)
-}
-
-// NodeUpdateResult reports the outcome of triggering a panel self-update on one
-// node so the UI can show per-node success/failure for a bulk request.
-type NodeUpdateResult struct {
-	Id    int    `json:"id"`
-	Name  string `json:"name"`
-	OK    bool   `json:"ok"`
-	Error string `json:"error,omitempty"`
-}
-
-// UpdatePanels triggers the official self-updater on each given node. Only
-// enabled, online nodes are eligible — an offline node can't be reached, so it
-// is reported as skipped rather than silently dropped.
-func (s *NodeService) UpdatePanels(ids []int, dev bool) ([]NodeUpdateResult, error) {
-	mgr := runtime.GetManager()
-	if mgr == nil {
-		return nil, fmt.Errorf("runtime manager unavailable")
-	}
-	results, panics := fanoutInboundResults(ids, nodeFanoutConcurrency, func(i int) NodeUpdateResult {
-		id := ids[i]
-		n, err := s.GetById(id)
-		if err != nil || n == nil {
-			return NodeUpdateResult{Id: id, OK: false, Error: "node not found"}
-		}
-		res := NodeUpdateResult{Id: id, Name: n.Name}
-		switch {
-		case !n.Enable:
-			res.Error = "node is disabled"
-		case n.Status != "online":
-			res.Error = "node is offline"
-		default:
-			remote, remoteErr := mgr.RemoteFor(n)
-			if remoteErr != nil {
-				res.Error = remoteErr.Error()
-				break
-			}
-			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-			updErr := remote.UpdatePanel(ctx, dev)
-			cancel()
-			if updErr != nil {
-				res.Error = updErr.Error()
-			} else {
-				res.OK = true
-			}
-		}
-		return res
-	})
-	for i, panicErr := range panics {
-		if panicErr != nil {
-			results[i] = NodeUpdateResult{Id: ids[i], Error: panicErr.Error()}
-		}
-	}
-	return results, nil
 }
 
 func (s *NodeService) UpdateHeartbeat(id int, p HeartbeatPatch) error {
@@ -1154,7 +878,7 @@ func (s *NodeService) UpdateHeartbeat(id int, p HeartbeatPatch) error {
 		invalidateNodeOnlinePolls(id)
 	}
 	if mgr := runtime.GetManager(); mgr != nil && peerChanged {
-		mgr.InvalidateNodeSnapshot(id)
+		mgr.InvalidateNode(id)
 	}
 	if p.Status == "online" {
 		now := time.Unix(p.LastHeartbeat, 0)
@@ -1225,7 +949,7 @@ func (s *NodeService) ClearNodeDirty(id int, dirtyAt int64) error {
 		Update("config_dirty", false).Error
 }
 
-// SetDownNotified changes the persisted notification flag for the sampled enrollment.
+// SetDownNotified flips the persisted down-notification flag and reports whether it changed.
 func (s *NodeService) SetDownNotified(ctx context.Context, sampled *model.Node, notified bool) (bool, error) {
 	db := database.GetDB().WithContext(ctx)
 	var current model.Node
@@ -1242,7 +966,7 @@ func (s *NodeService) SetDownNotified(ctx context.Context, sampled *model.Node, 
 	}
 	// Compare the stored binding at write time. Heartbeat telemetry can change concurrently.
 	result := db.Model(&model.Node{}).
-		Where("id = ? AND created_at = ? AND enable = ?", current.Id, current.CreatedAt, true).
+		Where("id = ? AND created_at = ? AND enable = ? AND down_notified = ?", current.Id, current.CreatedAt, true, !notified).
 		Where("COALESCE(scheme, '') = ? AND COALESCE(address, '') = ? AND port = ? AND COALESCE(base_path, '') = ?",
 			current.Scheme, current.Address, current.Port, current.BasePath).
 		Where("COALESCE(api_token, '') = ? AND COALESCE(allow_private_address, false) = ?", storedToken, current.AllowPrivateAddress).
@@ -1303,364 +1027,6 @@ func (s *NodeService) AggregateNodeMetric(id int, metric string, bucketSeconds i
 	return nodeMetrics.aggregate(nodeMetricKey(id, metric), bucketSeconds, maxPoints)
 }
 
-func (s *NodeService) Probe(ctx context.Context, n *model.Node) (HeartbeatPatch, error) {
-	return s.probeWithEgress(ctx, n, false)
-}
-
-func (s *NodeService) ProbePresence(ctx context.Context, n *model.Node) (HeartbeatPatch, error) {
-	return s.probeWithEgress(ctx, n, true)
-}
-
-func (s *NodeService) probeWithEgress(ctx context.Context, n *model.Node, online bool) (HeartbeatPatch, error) {
-	proxyURL := ""
-	if n.OutboundTag != "" {
-		if mgr := runtime.GetManager(); mgr != nil {
-			proxyURL = mgr.NodeEgressProxyURL(n.Id)
-		}
-	}
-	return s.probe(ctx, n, proxyURL, online)
-}
-
-func (s *NodeService) ProbeWithOutbound(ctx context.Context, n *model.Node, outboundTag string) (HeartbeatPatch, error) {
-	if outboundTag == "" {
-		return s.Probe(ctx, n)
-	}
-	var patch HeartbeatPatch
-	var err error
-	s.withOutboundBridge(n.Id, outboundTag, func(proxyURL string) {
-		if proxyURL == "" {
-			patch, err = s.Probe(ctx, n)
-			return
-		}
-		patch, err = s.probe(ctx, n, proxyURL, false)
-	})
-	return patch, err
-}
-
-// withOutboundBridge stands up a temporary loopback SOCKS5 inbound in the
-// running Xray, routes it through outboundTag, and runs fn with the bridge's
-// proxy URL before tearing it down. It is used to reach a node through its
-// connection outbound before the persistent egress bridge has been injected
-// into the config (e.g. while the node is still being added or edited). When
-// Xray isn't running or the bridge can't be built, fn runs with an empty
-// proxyURL so callers fall back to a direct connection.
-func (s *NodeService) withOutboundBridge(nodeID int, outboundTag string, fn func(proxyURL string)) {
-	bridge := openOutboundBridge(nodeID, outboundTag)
-	if bridge == nil {
-		fn("")
-		return
-	}
-	defer bridge.close()
-	fn(bridge.proxyURL)
-}
-
-// outboundBridge is one withOutboundBridge call's temporary inbound and leading
-// routing rule, tied to the core process it was built in.
-type outboundBridge struct {
-	proc       *xray.Process
-	api        xray.XrayAPI
-	inboundTag string
-	proxyURL   string
-}
-
-// openOutboundBridge holds the package lock, like every change to the running
-// core, but not while the probe runs; nil means Xray is down or the build failed.
-func openOutboundBridge(nodeID int, outboundTag string) *outboundBridge {
-	lock.Lock()
-	defer lock.Unlock()
-	proc := XrayProcess()
-	if proc == nil || !proc.IsRunning() {
-		return nil
-	}
-	apiPort := proc.GetAPIPort()
-	if apiPort <= 0 {
-		return nil
-	}
-
-	listener, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
-	if err != nil {
-		return nil
-	}
-	port := listener.Addr().(*net.TCPAddr).Port
-	listener.Close()
-
-	tag := fmt.Sprintf("node-test-%d-%d", nodeID, time.Now().UnixNano())
-
-	inboundJSON, err := json.Marshal(xray.InboundConfig{
-		Listen:   json_util.RawMessage(`"127.0.0.1"`),
-		Port:     port,
-		Protocol: "socks",
-		Settings: json_util.RawMessage(`{"auth":"noauth","udp":false}`),
-		Tag:      tag,
-	})
-	if err != nil {
-		return nil
-	}
-
-	cfg := proc.GetConfig()
-	routing := map[string]any{}
-	if len(cfg.RouterConfig) > 0 {
-		_ = json.Unmarshal(cfg.RouterConfig, &routing)
-	}
-	rules, _ := routing["rules"].([]any)
-	rule := map[string]any{
-		"type":       "field",
-		"inboundTag": []any{tag},
-	}
-	if routingTagIsBalancer(routing, outboundTag) {
-		rule["balancerTag"] = outboundTag
-	} else {
-		rule["outboundTag"] = outboundTag
-	}
-	routing["rules"] = append([]any{rule}, rules...)
-	routingJSON, err := json.Marshal(routing)
-	if err != nil {
-		return nil
-	}
-
-	bridge := &outboundBridge{proc: proc, inboundTag: tag, proxyURL: fmt.Sprintf("socks5://127.0.0.1:%d", port)}
-	if err := bridge.api.Init(apiPort); err != nil {
-		return nil
-	}
-	if err := bridge.api.AddInbound(inboundJSON); err != nil {
-		bridge.api.Close()
-		return nil
-	}
-	if err := bridge.api.ApplyRoutingConfig(routingJSON); err != nil {
-		bridge.removeInbound()
-		bridge.api.Close()
-		return nil
-	}
-	balancerOverrides.reapply(proc, &bridge.api, cfg)
-	return bridge
-}
-
-// close restores the routing the core's config holds now, which a save during the
-// probe may have changed. A core restarted meanwhile never had the bridge.
-func (b *outboundBridge) close() {
-	defer b.api.Close()
-	lock.Lock()
-	defer lock.Unlock()
-	if XrayProcess() != b.proc {
-		return
-	}
-	cfg := b.proc.GetConfig()
-	restore := cfg.RouterConfig
-	if len(restore) == 0 {
-		restore = []byte("{}")
-	}
-	if err := b.api.ApplyRoutingConfig(restore); err != nil {
-		logger.Warning("restore routing after node bridge failed:", err)
-	}
-	balancerOverrides.reapply(b.proc, &b.api, cfg)
-	b.removeInbound()
-}
-
-func (b *outboundBridge) removeInbound() {
-	if err := b.api.DelInbound(b.inboundTag); err != nil {
-		logger.Warning("remove temp node bridge inbound failed:", err)
-	}
-}
-
-// A status envelope holds a handful of scalars; the cap keeps a hostile or
-// broken node from dictating the master's allocation on every heartbeat.
-const maxProbeBodyBytes = 1 << 20 // 1 MiB
-
 // maxPanelGuidLen bounds a GUID a peer reports: panels mint 36-character UUIDs, and the
 // value is copied into every inbound row and indexed columns.
 const maxPanelGuidLen = 64
-
-func (s *NodeService) probe(ctx context.Context, n *model.Node, proxyURL string, online bool) (HeartbeatPatch, error) {
-	patch, err := s.probeOnce(ctx, n, proxyURL, online)
-	if !online {
-		recordNodeProbe(n.Id, patch, err)
-	}
-	return patch, err
-}
-
-func (s *NodeService) probeOnce(ctx context.Context, n *model.Node, proxyURL string, online bool) (HeartbeatPatch, error) {
-	patch := HeartbeatPatch{LastHeartbeat: time.Now().Unix()}
-
-	addr, err := netsafe.NormalizeHost(n.Address)
-	if err != nil {
-		patch.LastError = err.Error()
-		return patch, err
-	}
-	scheme := n.Scheme
-	if scheme != "http" && scheme != "https" {
-		scheme = "https"
-	}
-	if n.Port <= 0 || n.Port > 65535 {
-		patch.LastError = "node port must be 1-65535"
-		return patch, errors.New(patch.LastError)
-	}
-	probeURL := &url.URL{
-		Scheme: scheme,
-		Host:   net.JoinHostPort(addr, strconv.Itoa(n.Port)),
-		Path:   normalizeBasePath(n.BasePath) + "panel/api/server/status",
-	}
-
-	req, err := http.NewRequestWithContext(
-		netsafe.ContextWithAllowPrivate(ctx, n.AllowPrivateAddress),
-		http.MethodGet, probeURL.String(), nil)
-	if err != nil {
-		patch.LastError = err.Error()
-		return patch, err
-	}
-	if n.ApiToken != "" {
-		token, derr := nodetoken.Decrypt(n.Id, n.ApiToken)
-		if derr != nil {
-			patch.LastError = derr.Error()
-			return patch, derr
-		}
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
-	req.Header.Set("Accept", "application/json")
-	if online {
-		req.Header.Set(xray.NodeOnlineHeader, xray.NodeOnlineVersion)
-	}
-
-	client, err := runtime.HTTPClientForNode(n, proxyURL)
-	if err != nil {
-		patch.LastError = err.Error()
-		return patch, err
-	}
-
-	start := time.Now()
-	resp, err := client.Do(req)
-	if err != nil {
-		patch.LastError = err.Error()
-		return patch, err
-	}
-	defer resp.Body.Close()
-	patch.LatencyMs = int(time.Since(start) / time.Millisecond)
-
-	if resp.StatusCode != http.StatusOK {
-		patch.LastError = fmt.Sprintf("HTTP %d from remote panel", resp.StatusCode)
-		return patch, errors.New(patch.LastError)
-	}
-
-	var envelope struct {
-		Online  json.RawMessage `json:"nodeOnline"`
-		Success bool            `json:"success"`
-		Msg     string          `json:"msg"`
-		Obj     *struct {
-			nodeStatusMetrics
-			Xray struct {
-				Version  string `json:"version"`
-				State    string `json:"state"`
-				ErrorMsg string `json:"errorMsg"`
-			} `json:"xray"`
-			PanelVersion string `json:"panelVersion"`
-			PanelGuid    string `json:"panelGuid"`
-		} `json:"obj"`
-	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, maxProbeBodyBytes)).Decode(&envelope); err != nil {
-		patch.LastError = "decode response: " + err.Error()
-		return patch, err
-	}
-	if !envelope.Success {
-		patch.LastError = "remote returned success=false: " + envelope.Msg
-		return patch, errors.New(patch.LastError)
-	}
-	// A panel that has not sampled its status yet answers success with a null
-	// obj; saying so beats "success=false: " with nothing after the colon.
-	if envelope.Obj == nil {
-		patch.LastError = "remote panel reported no status yet; it may still be starting up"
-		return patch, errors.New(patch.LastError)
-	}
-	o := envelope.Obj
-	patch.SupportsOnline = resp.Header.Get(xray.NodeOnlineHeader) == xray.NodeOnlineVersion
-	if online && patch.SupportsOnline {
-		patch.OnlineReportBytes = len(envelope.Online)
-		if patch.OnlineReportBytes > xray.NodeOnlineMaxReportBytes {
-			return patch, ErrNodePresenceReportTooLarge
-		}
-		if len(envelope.Online) != 0 {
-			var report *xray.NodeOnlineReport
-			if err := json.Unmarshal(envelope.Online, &report); err != nil {
-				return patch, ErrNodePresenceReportMalformed
-			}
-			patch.Online = report
-		}
-		if patch.Online == nil {
-			return patch, ErrNodePresenceReportUnavailable
-		}
-	}
-	patch.UnavailableMetrics = o.UnavailableMetrics
-	sample := o.telemetry(time.Now())
-	patch.Telemetry = sample
-	if sample.CpuPct != nil {
-		patch.CpuPct = *sample.CpuPct
-	}
-	if sample.MemTotalBytes != nil && sample.MemUsedBytes != nil {
-		patch.MemPct = float64(*sample.MemUsedBytes) * 100 / float64(*sample.MemTotalBytes)
-	}
-	patch.XrayVersion = o.Xray.Version
-	patch.XrayState = o.Xray.State
-	patch.XrayError = o.Xray.ErrorMsg
-	patch.PanelVersion = o.PanelVersion
-	if len(o.PanelGuid) > maxPanelGuidLen {
-		patch.LastError = fmt.Sprintf("remote panel reported a %d-byte panelGuid", len(o.PanelGuid))
-		return patch, errors.New(patch.LastError)
-	}
-	patch.Guid = o.PanelGuid
-	if sample.UptimeSecs != nil {
-		patch.UptimeSecs = *sample.UptimeSecs
-	}
-	for _, metric := range []struct {
-		key             string
-		value, measured *uint64
-	}{{"netUp", &patch.NetUp, sample.NetUp}, {"netDown", &patch.NetDown, sample.NetDown}} {
-		if metric.measured != nil {
-			*metric.value = *metric.measured
-		} else if !slices.Contains(patch.UnavailableMetrics, metric.key) {
-			patch.UnavailableMetrics = append(patch.UnavailableMetrics, metric.key)
-		}
-	}
-	return patch, nil
-}
-
-type ProbeResultUI struct {
-	Status             string   `json:"status" example:"online"`
-	LatencyMs          int      `json:"latencyMs" example:"42"`
-	XrayVersion        string   `json:"xrayVersion" example:"25.10.31"`
-	PanelVersion       string   `json:"panelVersion" example:"v3.x.x"`
-	CpuPct             float64  `json:"cpuPct" example:"12.5"`
-	MemPct             float64  `json:"memPct" example:"45.2"`
-	UptimeSecs         uint64   `json:"uptimeSecs" example:"86400"`
-	UnavailableMetrics []string `json:"unavailableMetrics,omitempty"`
-	Error              string   `json:"error"`
-	// XrayState/XrayError are populated on successful probes even when the node's
-	// Xray core is not healthy. The UI uses them for a distinct "panel ok, xray failed" indicator.
-	XrayState string `json:"xrayState"`
-	XrayError string `json:"xrayError"`
-}
-
-func (p HeartbeatPatch) ToUI(ok bool) ProbeResultUI {
-	r := ProbeResultUI{
-		LatencyMs:          p.LatencyMs,
-		XrayVersion:        p.XrayVersion,
-		PanelVersion:       p.PanelVersion,
-		CpuPct:             p.CpuPct,
-		MemPct:             p.MemPct,
-		UptimeSecs:         p.UptimeSecs,
-		UnavailableMetrics: p.UnavailableMetrics,
-		Error:              FriendlyProbeError(p.LastError),
-		XrayState:          p.XrayState,
-		XrayError:          p.XrayError,
-	}
-	if ok {
-		r.Status = "online"
-	} else {
-		r.Status = "offline"
-	}
-	return r
-}
-
-func FriendlyProbeError(msg string) string {
-	if strings.Contains(msg, "server gave HTTP response to HTTPS client") {
-		return "the server speaks HTTP, not HTTPS; set the node scheme to http"
-	}
-	return msg
-}

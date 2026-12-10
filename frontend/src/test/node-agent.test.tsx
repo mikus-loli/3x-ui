@@ -20,17 +20,6 @@ const agent: NodeRecord = {
   lastHeartbeat: 1_700_000_000,
 };
 
-const panel: NodeRecord = {
-  id: 3,
-  name: 'panel-node',
-  kind: 'panel',
-  scheme: 'https',
-  address: '10.0.0.3',
-  port: 2053,
-  enable: true,
-  status: 'online',
-};
-
 function render(
   nodes: NodeRecord | NodeRecord[],
   handlers: Partial<Parameters<typeof NodeList>[0]> = {},
@@ -38,17 +27,10 @@ function render(
   return renderWithProviders(
     <NodeList
       nodes={Array.isArray(nodes) ? nodes : [nodes]}
-      selectedIds={[]}
-      onSelectionChange={noop}
-      onAdd={noop}
       onAddAgent={noop}
-      onMtls={noop}
       onEdit={noop}
       onDelete={noop}
-      onProbe={noop}
       onToggleEnable={noop}
-      onUpdateNode={noop}
-      onUpdateSelected={noop}
       onRestart={noop}
       onReenroll={noop}
       {...handlers}
@@ -56,49 +38,47 @@ function render(
   );
 }
 
-// An agent is push-only: every panel-only action would fail against it, so the
-// row must not offer them at all (a disabled button still reads as an option).
-describe('NodeList agent nodes', () => {
-  it('labels the row and hides probe, panel update, restart and history', () => {
+// The panel only manages Agent nodes now: every panel-node action (probe, panel
+// update, panel restart, mTLS, bulk update) was removed from the product.
+describe('NodeList agent rows', () => {
+  it('offers no panel-node action or bulk selection', () => {
     render(agent);
 
-    expect(screen.getByText('Agent')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Probe Now' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Update Panel' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'more' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'History' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add Node' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Node mTLS' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Update Selected/ })).toBeNull();
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
   });
 
-  it('keeps delete and edit, and offers a re-enrollment token', () => {
+  it('keeps history, restart, edit, delete and re-enrollment', () => {
+    render(agent);
+
+    expect(screen.getByRole('button', { name: 'History' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Restart Xray' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Reissue enrollment token' })).toBeTruthy();
+  });
+
+  it('restarts the agent Xray from the row', () => {
+    const onRestart = vi.fn();
+    render(agent, { onRestart });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Restart Xray' }));
+    expect(onRestart).toHaveBeenCalledWith(agent);
+  });
+
+  it('confirms before reissuing an enrollment token', () => {
     const onReenroll = vi.fn();
     render(agent, { onReenroll });
 
-    expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Reissue enrollment token' }));
     expect(onReenroll).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     expect(onReenroll).toHaveBeenCalledWith(agent);
-  });
-
-  it('does not select an agent for a panel update', () => {
-    const onSelectionChange = vi.fn();
-    render([agent, panel], { onSelectionChange });
-
-    const boxes = screen.getAllByRole('checkbox');
-    expect(boxes).toHaveLength(1);
-    expect(boxes[0].getAttribute('aria-label')).toBe('Actions · panel-node');
-    fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
-    expect(onSelectionChange).toHaveBeenCalledWith([panel.id]);
-  });
-
-  it('keeps the panel-only actions for a full panel node', () => {
-    render(panel);
-
-    expect(screen.getByRole('button', { name: 'Probe Now' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Update Panel' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'more' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'History' })).toBeTruthy();
   });
 
   it('opens the agent registration form from the toolbar', () => {

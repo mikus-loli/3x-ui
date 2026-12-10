@@ -37,9 +37,8 @@ func MarshalClientIpEntries(entries []ClientIpEntry) (string, error) {
 // down, so the master can tell exactly which node a given IP is connecting to.
 //
 // Rows under the local panel's own panelGuid are written by check_client_ip_job
-// from local Xray observations; rows under remote guids are merged in by the node
-// sync job from each node's clientIpsByGuid report (its own panelGuid subtree plus
-// any descendants), so attribution survives across a chain of nodes.
+// from local Xray observations; rows under remote guids are merged from that
+// node's clientIpsByGuid report when the master ingests it.
 type NodeClientIp struct {
 	Id       int    `json:"id" gorm:"primaryKey;autoIncrement"`
 	NodeGuid string `json:"nodeGuid" gorm:"uniqueIndex:idx_nodeip_guid_email,priority:1;not null"`

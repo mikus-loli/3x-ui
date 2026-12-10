@@ -50,10 +50,11 @@ export default function TuicFields() {
   const setCertFromPanel = async () => {
     setLoadingPanelCert(true);
     try {
-      const msg =
-        typeof nodeId === 'number'
-          ? await HttpUtil.get(`/panel/api/nodes/webCert/${nodeId}`, undefined, { silent: true })
-          : await HttpUtil.post('/panel/api/setting/all', undefined, { silent: true });
+      if (typeof nodeId === 'number') {
+        messageApi.warning(t('pages.inbounds.nodeCertManual'));
+        return;
+      }
+      const msg = await HttpUtil.post('/panel/api/setting/all', undefined, { silent: true });
       if (!msg?.success) {
         messageApi.warning(msg?.msg || t('pages.inbounds.setDefaultCertEmpty'));
         return;

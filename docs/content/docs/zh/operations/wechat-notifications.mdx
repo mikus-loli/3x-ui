@@ -49,7 +49,7 @@ HTTPS `POST`，`Content-Type: application/json`。配置 Token 时发送 `Author
 }
 ```
 
-`type` 为 `event`、`report` 或 `test`。事件键为 `login.attempt`、`cpu.high`、`memory.high`、`xray.crash`、`node.down`、`node.up`、`outbound.down`、`outbound.up`；报告和测试分别使用 `report`、`test`。`occurred_at` 保留事件发生的 UTC 时间，缺失时才使用发送时间。正文最多 20,480 个 UTF-8 字节。
+`type` 为 `event`、`report` 或 `test`。事件键为 `login.attempt`、`cpu.high`、`memory.high`、`xray.crash`、`node.down`、`node.up`、`outbound.down`、`outbound.up`；`node.down` 在 Agent 心跳超过 45 秒未上报时触发，`node.up` 在恢复上报时触发。报告和测试分别使用 `report`、`test`。`occurred_at` 保留事件发生的 UTC 时间，缺失时才使用发送时间。正文最多 20,480 个 UTF-8 字节。
 
 接收端应校验认证和版本，以 `id` 为唯一键可靠入队，再返回 `2xx`。这代表网关接受投递责任，最终微信消息的发送及重试由网关负责。
 

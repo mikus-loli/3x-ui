@@ -17,7 +17,6 @@ const counts = {
 const noop = () => {};
 
 function Fixture({ rtl }: { rtl?: boolean }) {
-  const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [now] = useState(Date.now);
   const nodes: NodeRecord[] = [
     {
@@ -26,7 +25,8 @@ function Fixture({ rtl }: { rtl?: boolean }) {
       status: 'online',
       enable: true,
       xrayVersion: '26.1.1',
-      panelVersion: '3.12.0',
+      agentVersion: '0.8.3',
+      groupName: 'EU',
       latencyMs: 42,
       lastHeartbeat: Math.floor(now / 1000) - 2,
       scheme: 'https',
@@ -57,7 +57,8 @@ function Fixture({ rtl }: { rtl?: boolean }) {
       name: 'Frankfurt',
       status: 'online',
       enable: true,
-      panelVersion: '3.13.0',
+      agentVersion: '0.8.3',
+      groupName: 'EU',
       scheme: 'https',
       address: 'frankfurt-with-a-very-long-hostname.example.test',
       port: 443,
@@ -68,7 +69,7 @@ function Fixture({ rtl }: { rtl?: boolean }) {
       name: 'This-is-an-intentionally-long-node-name-without-spaces',
       status: 'offline',
       enable: true,
-      lastError: 'Remote panel did not respond',
+      lastError: 'Agent did not respond',
     },
     {
       id: 4,
@@ -84,18 +85,12 @@ function Fixture({ rtl }: { rtl?: boolean }) {
         <NodeSummary nodes={nodes} fleet={counts} nodesUpdatedAt={now} />
         <NodeList
           nodes={nodes}
-          selectedIds={selectedIds}
-          onSelectionChange={setSelectedIds}
-          latestVersion="3.13.0"
-          onAdd={noop}
-          onMtls={noop}
+          onAddAgent={noop}
           onEdit={noop}
           onDelete={noop}
-          onProbe={noop}
           onToggleEnable={noop}
-          onUpdateNode={noop}
-          onUpdateSelected={noop}
           onRestart={noop}
+          onReenroll={noop}
         />
       </div>
     </ConfigProvider>
@@ -112,9 +107,6 @@ export const Desktop: Story = {
     await expect(canvas.getByText('7,100')).toBeVisible();
     await expect(canvas.getByRole('img', { name: '210 Online' })).toBeVisible();
     const edge = canvas.getByRole('row', { name: /Finland edge/ });
-    const link = within(edge).getByRole('link', { name: 'Open' });
-    await expect(link).toHaveAttribute('href', 'https://[2001:db8::3]:2053/edge/');
-    await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     const status = within(edge).getByRole('button', { name: 'Online' });
     await userEvent.click(status);
     const tooltip = await within(canvasElement.ownerDocument.body).findByRole('tooltip');

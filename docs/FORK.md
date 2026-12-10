@@ -33,8 +33,7 @@
 3. **客户端页**：≤768px 客户表改三行卡片（可展开、偏好记忆）；每行二维码；
    批量「导出分享链接」；批量附加/分组等操作沿用上游接口。
 4. **节点页**：节点分组（`node.group_name`，`POST /panel/api/nodes/groups` 批量设置）、
-   手动排序（`node.sort_index`，`POST /panel/api/nodes/:id/move`）、
-   测速历史（`GET /panel/api/nodes/probeHistory/:id`，每节点内存保留最近 2000 条）。
+   手动排序（`node.sort_index`，`POST /panel/api/nodes/:id/move`）。
 5. **备份页**：自动备份策略与立即备份/下载/删除；服务端 `internal/web/service/backup.go`。
 6. **日志页**：关键字高亮/级别筛选/仅错误/行数选择/匹配计数。
 7. **i18n**：14 种语言的 key 与 `en-US` 对齐。
@@ -116,7 +115,7 @@ git merge upstream/main
 git push fork custom/spike
 ```
 
-同步后至少重新执行前端构建，并抽查品牌/登录/客户端/节点分组/测速历史等页面没有被上游覆盖。
+同步后至少重新执行前端构建，并抽查品牌/登录/客户端/节点分组等页面没有被上游覆盖。
 
 ## 已知限制
 
@@ -126,13 +125,13 @@ git push fork custom/spike
   二进制，需使用 `docker buildx` 或上游 CI。
 - 面板内更新与上游安装脚本会覆盖定制，见“部署与回滚”。
 - `docs/` 是上游的 Next.js / Fumadocs 文档站，本文件是仓库说明，不会发布到 docs.sanaei.dev。
-- 未验证上游全部 CI 场景（PostgreSQL、node-e2e、xray-e2e 等）；本地新增 Go 单测覆盖
-  节点分组/排序/测速历史/备份，前端有 vitest 用例，但只在本机跑过 `go test`、
+- 未验证上游全部 CI 场景（PostgreSQL、xray-e2e 等）；本地新增 Go 单测覆盖
+  节点分组/排序/备份，前端有 vitest 用例，但只在本机跑过 `go test`、
   `vitest`、`tsc`、`eslint`，未在 CI 复现。
 - 上游赞助内容的数据仍随代码保留，仅控制台和登录页不渲染。
 - 新增 i18n key 中约 37/80 在非中文语言仍为英文占位（键集合已与 `en-US` 对齐，
   不会回退到英文资源，但非英文用户会看到英文片段）。
-- 测速历史只在手动探测（节点离线时触发）时写入；心跳不写历史，健康节点历史通常为空。
 - 本地开发时面板默认监听 `*:2053`；对外部署应放在反代/防火墙之后，或改监听地址。
-- `docs/` 站点的 API 参考（`nodes.mdx`/`server.mdx`）尚未随新端点重新生成，
-  推送前需在 docs 目录跑 `pnpm gen:api`，否则 docs CI 会报漂移。
+- `docs/` 站点的 API 参考已按当前 `openapi.json` 重新生成（en 目录由
+  `pnpm gen:api` 产出，ru/fa/zh 副本为同内容手工同步）；后续端点变动需重跑
+  `pnpm gen:api` 并同步其他语言副本，否则 docs CI 构建会因旧路径失败。

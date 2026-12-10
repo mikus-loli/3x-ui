@@ -10,7 +10,6 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
-	"sync/atomic"
 	"time"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
@@ -21,14 +20,10 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/web/middleware"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service/panel"
-	"github.com/mhsanaei/3x-ui/v3/internal/web/snapshotdiag"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/websocket"
-	"github.com/mhsanaei/3x-ui/v3/internal/xray"
 
 	"github.com/gin-gonic/gin"
 )
-
-var oversizedNodePresenceReports atomic.Uint64
 
 var filenameRegex = regexp.MustCompile(`^[a-zA-Z0-9_\-.]+$`)
 
@@ -75,8 +70,6 @@ func (a *ServerController) initRouter(g *gin.RouterGroup) {
 	g.DELETE("/backupDelete", a.deleteBackup)
 	g.GET("/getMigration", a.getMigration)
 	g.GET("/getNewUUID", a.getNewUUID)
-	g.GET("/getWebCertFiles", a.getWebCertFiles)
-	g.GET("/descendants", a.descendants)
 	g.GET("/getNewX25519Cert", a.getNewX25519Cert)
 	g.GET("/getNewmldsa65", a.getNewmldsa65)
 	g.GET("/getNewmlkem768", a.getNewmlkem768)
@@ -87,7 +80,6 @@ func (a *ServerController) initRouter(g *gin.RouterGroup) {
 
 	g.POST("/stopXrayService", a.stopXrayService)
 	g.POST("/restartXrayService", a.restartXrayService)
-	g.POST("/dropDepletedSessions", a.dropDepletedSessions)
 	g.POST("/installXray/:version", a.installXray)
 	g.POST("/updatePanel", a.updatePanel)
 	g.POST("/setUpdateChannel", a.setUpdateChannel)
@@ -129,31 +121,7 @@ func (a *ServerController) startTask() {
 // status returns the current server status information.
 func (a *ServerController) status(c *gin.Context) {
 	status := service.StatusWithSampleAge(a.serverService.CurrentStatus())
-	c.Writer.Header().Add("Vary", xray.NodeOnlineHeader)
-	scope := c.GetString("api_token_scope")
-	if scope != model.ApiScopeAdmin && scope != model.ApiScopeNodeSync && scope != model.ApiScopeNodeAdmin {
-		jsonObj(c, status, nil)
-		return
-	}
-	c.Header(xray.NodeOnlineHeader, xray.NodeOnlineVersion)
-	if status == nil || c.GetHeader(xray.NodeOnlineHeader) != xray.NodeOnlineVersion {
-		jsonObj(c, status, nil)
-		return
-	}
-	c.Header("Cache-Control", "no-store")
-	report, err := json.Marshal((&service.InboundService{}).HeartbeatOnlineReport(status.PanelGuid, time.Now()))
-	if len(report) > xray.NodeOnlineMaxReportBytes {
-		if n := oversizedNodePresenceReports.Add(1); snapshotdiag.Milestone(n) {
-			logger.Debugf("node presence source outcome=report_too_large report_bytes=%d limit_bytes=%d total=%d", len(report), xray.NodeOnlineMaxReportBytes, n)
-		}
-	}
-	if err != nil || len(report) > xray.NodeOnlineMaxReportBytes {
-		report = []byte("null")
-	}
-	c.JSON(http.StatusOK, struct {
-		entity.Msg
-		Online json.RawMessage `json:"nodeOnline"`
-	}{entity.Msg{Success: true, Obj: status}, report})
+	jsonObj(c, status, nil)
 }
 
 func (a *ServerController) getFail2banStatus(c *gin.Context) {
@@ -371,26 +339,6 @@ func decodeDepletionEmails(body io.Reader, limit int64) ([]string, bool, string)
 	return payload.Emails, false, ""
 }
 
-func (a *ServerController) dropDepletedSessions(c *gin.Context) {
-	var payload struct {
-		Guid   string   `json:"guid"`
-		Emails []string `json:"emails"`
-	}
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxDepletionPayloadBytes)
-	raw, err := io.ReadAll(c.Request.Body)
-	if err != nil || json.Unmarshal(raw, &payload) != nil || len(payload.Emails) == 0 {
-		jsonMsg(c, "", errors.New("invalid depletion cutoff payload"))
-		return
-	}
-	guid, err := (&service.SettingService{}).GetPanelGuid()
-	if err != nil || payload.Guid == "" || payload.Guid != guid {
-		jsonMsg(c, "", errors.New("depletion cutoff receiver identity mismatch"))
-		return
-	}
-	jsonMsg(c, "", a.serverService.ConfirmDepletionCutoff(payload.Emails))
-}
-
-// restartXrayService restarts the Xray service, or coalesces a remote depletion drop.
 func (a *ServerController) restartXrayService(c *gin.Context) {
 	if c.Query("reason") == string(service.XrayOriginClientDepletion) {
 		var body io.Reader
@@ -572,32 +520,6 @@ func (a *ServerController) deleteBackup(c *gin.Context) {
 		return
 	}
 	jsonObj(c, nil, nil)
-}
-
-// descendants publishes read-only summaries of the nodes this panel manages so
-// a parent panel can surface them as transitive sub-nodes in a chained
-// topology. Called by the parent via the node's API token (#4983).
-func (a *ServerController) descendants(c *gin.Context) {
-	data, err := (&service.NodeService{}).LocalDescendants()
-	jsonObj(c, data, err)
-}
-
-// getWebCertFiles returns this panel's own web TLS certificate and key file
-// paths. The central panel calls it on a node (via the node's API token) so
-// "Set Cert from Panel" can fill a node-assigned inbound with paths that exist
-// on the node's filesystem instead of the central panel's — see issue #4854.
-func (a *ServerController) getWebCertFiles(c *gin.Context) {
-	certFile, err := a.settingService.GetCertFile()
-	if err != nil {
-		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
-		return
-	}
-	keyFile, err := a.settingService.GetKeyFile()
-	if err != nil {
-		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
-		return
-	}
-	jsonObj(c, gin.H{"webCertFile": certFile, "webKeyFile": keyFile}, nil)
 }
 
 // getNewX25519Cert generates a new X25519 certificate.

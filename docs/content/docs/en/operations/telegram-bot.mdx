@@ -100,7 +100,7 @@ config's expiry date and the traffic it has left.
   | `memory.high`   | Memory exceeds `tgMemory` percent (default 80)          |
   | `xray.crash`    | Xray-core crashes                                       |
   | `outbound.down` / `outbound.up` | An outbound goes down / recovers        |
-  | `node.down` / `node.up`         | A node goes offline / comes back        |
+  | `node.down` / `node.up`         | An agent stops / resumes reporting      |
 
 The warning lead times come from `expireDiff` (days before expiry) and
 `trafficDiff` (GB of quota remaining); both default to `0` (off).

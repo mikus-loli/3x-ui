@@ -97,7 +97,9 @@ sample. The first comparable sample resumes normal rates. Totals remain the
 selected kernel counters, rather than monthly billing totals; existing history
 can contain samples collected under previous interface selections.
 
-Each panel, including a sub-node, selects interfaces in its own network namespace.
+Each panel process selects interfaces in its own network namespace; an agent
+node reports host-wide throughput summed over its interfaces, independent of
+this setting.
 In a Docker bridge network these are container interfaces, not host-wide traffic.
 Host interfaces are visible only when the deployment shares the host network
 namespace. Reading interfaces, routes, and counters requires no `CAP_NET_ADMIN`,
@@ -176,12 +178,8 @@ discards them.
 ### Xray restart policy
 
 **Restart Xray on client quota or expiry** is independent of the existing
-disable/delete switch. It can close already accepted sessions for clients
-disabled automatically on the panel or on a managed node. Restarts are coalesced
-per depletion batch and per affected node. Remote restart requests use a bounded
-best-effort call. If the new setting is unset, it inherits the old switch until
-saved explicitly.
-
-**Node traffic fetch timeout** defaults to 4 seconds and accepts values from
-1 to 30 seconds. It applies to the snapshot fetch. Local traffic polling keeps
-its existing cadence.
+disable/delete switch. On the panel, it closes already accepted sessions for
+clients disabled automatically, coalescing restarts per depletion batch. An
+agent node applies the removal on its next sync, where the updated
+configuration restarts Xray and drops those sessions. If the new setting is
+unset, it inherits the old switch until saved explicitly.

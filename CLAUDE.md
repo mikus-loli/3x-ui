@@ -58,11 +58,12 @@ file locations when it can answer in one hop.
 - `internal/web/` — Gin server (embeds `dist/` + `translation/`).
   - `controller/` — panel + REST API handlers; OpenAPI at /panel/api/openapi.json.
   - `service/` — business logic (InboundService, SettingService, XrayService,
-    node sync); subpackages tgbot/, discord/, email/, outbound/, panel/, integration/.
-  - `job/` — 19 cron jobs (traffic, fail2ban IP-limit, node heartbeat/sync, LDAP,
-    CPU/memory watchdogs, …); full table in `docs/architecture.md` §5.4.
+    NodeService); subpackages tgbot/, discord/, email/, outbound/, panel/, integration/,
+    agent/ (enrollment, credential hashing, telemetry ingestion).
+  - `job/` — cron jobs (traffic, fail2ban IP-limit, agent heartbeat/telemetry,
+    LDAP, CPU/memory watchdogs, …); full table in `docs/architecture.md` §5.4.
   - `middleware/`, `entity/`, `global/`, `session/` (CSRF), `network/`,
-    `runtime/` (master/sub-node over mTLS), `websocket/`.
+    `runtime/` (dispatch to local Xray or to an agent node), `websocket/`.
   - `mcp/` — MCP server at `POST /panel/api/mcp` (official go-sdk, stateless).
     Tools never call services: each re-enters the router via `dispatcher.call`
     with the caller's credentials, so auth, scopes and `runtime.Runtime` apply.
@@ -122,7 +123,7 @@ file locations when it can answer in one hop.
 - Every state-changing inbound/client op dispatches through `runtime.Runtime`
   (`internal/web/runtime/`) — never straight to `internal/xray/api.go`, never from
   a controller or cron job. A direct call passes every local test and silently
-  breaks every multi-node deployment. Other layering rules: `docs/architecture.md` §8.
+  breaks every deployment that has agent nodes. Other layering rules: `docs/architecture.md` §8.
 - Conventional commits: `type(area): short imperative summary`, then a body
   explaining the why. Types in use: `fix`, `feat`, `chore`, `refactor`, `perf`,
   `docs`, `style`.
@@ -167,10 +168,9 @@ file locations when it can answer in one hop.
   `-race`); `httptest` for HTTP. Keep `database.InitDB` for reopening a file or
   migrating a hand-built legacy DB. `internal/sub`'s `initSubDB(t)` is the template.
 - Code must pass `golangci-lint run` (gofumpt + goimports formatting): `make lint`.
-- Postgres, xray-gRPC-e2e, master+node and scale tests `t.Skip` unless
-  `XUI_TEST_PG_DSN`, `XUI_DB_TYPE`+`XUI_DB_DSN`, `XRAY_E2E_BINARY`,
-  `XUI_NODE_E2E_BINARY` or `XUI_SCALE_TEST` is set — a green `go test ./...`
-  does not mean those paths ran.
+- Postgres, xray-gRPC-e2e and scale tests `t.Skip` unless `XUI_TEST_PG_DSN`,
+  `XUI_DB_TYPE`+`XUI_DB_DSN`, `XRAY_E2E_BINARY` or `XUI_SCALE_TEST` is set — a
+  green `go test ./...` does not mean those paths ran.
 
 ## Frontend conventions (summary; full version in frontend/CLAUDE.md)
 - Ant Design 6 only — no Tailwind/shadcn. Targeted tweaks, not rewrites.
@@ -200,14 +200,13 @@ reads as a broken repo, not a missing step. Run `make dist-stub` once; every
 
 That is the *fast* gate, not all of CI. `ci.yml` also runs `make race`,
 `make vulncheck`, a live-Postgres job (where a SKIP counts as a failure),
-`make node-e2e` (a real master and node panel, `internal/nodee2e/`),
 `make xray-e2e` (the `XRAY_E2E_BINARY` tests against the core pinned in `go.mod`,
 run as a real child process) and a 30s fuzz smoke on
 `FuzzParseLink`/`FuzzDecodeCertPin` — run those locally when you touch
-DB/dialect, node sync, the Xray gRPC API or hot apply, or parser code. Node sync has two layers: every
-`runtime.Remote` call gets a cell in `internal/web/node_contract_test.go` (fast,
-in `make test-go`; a method without one fails it), and a multi-tick flow (cron,
-adopt, node down) gets one in `internal/nodee2e/node_sync_test.go`.
+DB/dialect, the Xray gRPC API or hot apply, or parser code. The agent protocol is
+covered by `internal/agent` (config rendering, state, supervision) and
+`internal/web/service/agent_test.go` (enrollment, credential checks, traffic
+application, command delivery).
 
 Common targets: `make gen` (regenerate Zod/OpenAPI), `make lint` (Go + frontend),
 `make test` (Go `-shuffle=on` + frontend), `make race`, `make build`. See `Makefile`.

@@ -4675,98 +4675,6 @@ export const SCHEMAS: Record<string, unknown> = {
     ],
     "type": "object"
   },
-  "InboundMovePreview": {
-    "properties": {
-      "clientCount": {
-        "example": 80,
-        "type": "integer"
-      },
-      "inboundId": {
-        "example": 42,
-        "type": "integer"
-      },
-      "port": {
-        "example": 443,
-        "type": "integer"
-      },
-      "snapshotDigest": {
-        "type": "string"
-      },
-      "sourceAddress": {
-        "example": "192.0.2.1",
-        "type": "string"
-      },
-      "sourceName": {
-        "example": "Master",
-        "type": "string"
-      },
-      "sourceNodeId": {
-        "example": 0,
-        "type": "integer"
-      },
-      "targetAddress": {
-        "example": "192.0.2.2",
-        "type": "string"
-      },
-      "targetName": {
-        "example": "Edge",
-        "type": "string"
-      },
-      "targetNodeId": {
-        "example": 2,
-        "type": "integer"
-      },
-      "wasEnabled": {
-        "example": true,
-        "type": "boolean"
-      }
-    },
-    "required": [
-      "clientCount",
-      "inboundId",
-      "port",
-      "snapshotDigest",
-      "sourceAddress",
-      "sourceName",
-      "sourceNodeId",
-      "targetAddress",
-      "targetName",
-      "targetNodeId",
-      "wasEnabled"
-    ],
-    "type": "object"
-  },
-  "InboundMoveStatus": {
-    "properties": {
-      "inboundId": {
-        "type": "integer"
-      },
-      "operationId": {
-        "type": "string"
-      },
-      "phase": {
-        "type": "string"
-      },
-      "sourceNodeId": {
-        "type": "integer"
-      },
-      "step": {
-        "type": "string"
-      },
-      "targetNodeId": {
-        "type": "integer"
-      }
-    },
-    "required": [
-      "inboundId",
-      "operationId",
-      "phase",
-      "sourceNodeId",
-      "step",
-      "targetNodeId"
-    ],
-    "type": "object"
-  },
   "InboundOption": {
     "properties": {
       "awgServer": {
@@ -5535,83 +5443,6 @@ export const SCHEMAS: Record<string, unknown> = {
     ],
     "type": "object"
   },
-  "NodeClientTraffic": {
-    "properties": {
-      "down": {
-        "example": 2097152,
-        "format": "int64",
-        "type": "integer"
-      },
-      "email": {
-        "example": "user1",
-        "type": "string"
-      },
-      "enable": {
-        "example": true,
-        "type": "boolean"
-      },
-      "expiryTime": {
-        "example": 1735689600000,
-        "format": "int64",
-        "type": "integer"
-      },
-      "id": {
-        "example": 14825,
-        "type": "integer"
-      },
-      "inboundId": {
-        "example": 1,
-        "type": "integer"
-      },
-      "lastOnline": {
-        "example": 1735680000000,
-        "format": "int64",
-        "type": "integer"
-      },
-      "reset": {
-        "type": "integer"
-      },
-      "resetCount": {
-        "type": "integer"
-      },
-      "resetDay": {
-        "type": "integer"
-      },
-      "resetMax": {
-        "type": "integer"
-      },
-      "resetWeekday": {
-        "type": "integer"
-      },
-      "total": {
-        "example": 10737418240,
-        "format": "int64",
-        "type": "integer"
-      },
-      "up": {
-        "example": 1048576,
-        "format": "int64",
-        "type": "integer"
-      }
-    },
-    "required": [
-      "down",
-      "email",
-      "enable",
-      "expiryTime",
-      "id",
-      "inboundId",
-      "lastOnline",
-      "reset",
-      "resetCount",
-      "resetDay",
-      "resetMax",
-      "resetWeekday",
-      "total",
-      "up"
-    ],
-    "type": "object"
-  },
   "NodeFleetCounts": {
     "properties": {
       "activeCount": {
@@ -5669,28 +5500,6 @@ export const SCHEMAS: Record<string, unknown> = {
     "required": [
       "group",
       "ids"
-    ],
-    "type": "object"
-  },
-  "NodeInboundTraffic": {
-    "properties": {
-      "down": {
-        "format": "int64",
-        "type": "integer"
-      },
-      "id": {
-        "example": 1,
-        "type": "integer"
-      },
-      "up": {
-        "format": "int64",
-        "type": "integer"
-      }
-    },
-    "required": [
-      "down",
-      "id",
-      "up"
     ],
     "type": "object"
   },
@@ -5881,49 +5690,6 @@ export const SCHEMAS: Record<string, unknown> = {
     ],
     "type": "object"
   },
-  "NodeSnapshotAttachment": {
-    "properties": {
-      "email": {
-        "example": "user1",
-        "type": "string"
-      },
-      "inboundId": {
-        "example": 1,
-        "type": "integer"
-      }
-    },
-    "required": [
-      "email",
-      "inboundId"
-    ],
-    "type": "object"
-  },
-  "NodeSnapshotStructure": {
-    "properties": {
-      "attachments": {
-        "items": {
-          "$ref": "#/components/schemas/NodeSnapshotAttachment"
-        },
-        "type": "array"
-      },
-      "inbounds": {
-        "items": {
-          "allOf": [
-            {
-              "$ref": "#/components/schemas/Inbound"
-            }
-          ],
-          "nullable": true
-        },
-        "type": "array"
-      }
-    },
-    "required": [
-      "attachments",
-      "inbounds"
-    ],
-    "type": "object"
-  },
   "NodeTelemetry": {
     "description": "NodeTelemetry describes one host sample. Nil metrics were not measured.",
     "properties": {
@@ -6021,84 +5787,6 @@ export const SCHEMAS: Record<string, unknown> = {
     },
     "required": [
       "sampledAt"
-    ],
-    "type": "object"
-  },
-  "NodeTrafficSnapshotV1": {
-    "description": "NodeTrafficSnapshotV1 carries complete counters every tick; only unchanged structure is omitted.",
-    "properties": {
-      "activeInboundTree": {
-        "additionalProperties": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "type": "object"
-      },
-      "clients": {
-        "items": {
-          "$ref": "#/components/schemas/NodeClientTraffic"
-        },
-        "type": "array"
-      },
-      "inboundTraffic": {
-        "items": {
-          "$ref": "#/components/schemas/NodeInboundTraffic"
-        },
-        "type": "array"
-      },
-      "lastOnlineMap": {
-        "additionalProperties": {
-          "format": "int64",
-          "type": "integer"
-        },
-        "type": "object"
-      },
-      "onlineEmails": {
-        "items": {
-          "type": "string"
-        },
-        "type": "array"
-      },
-      "onlineTree": {
-        "additionalProperties": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "type": "object"
-      },
-      "revision": {
-        "example": "0000000000000000000000000000000000000000000000000000000000000001",
-        "type": "string"
-      },
-      "structure": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/NodeSnapshotStructure"
-          }
-        ],
-        "nullable": true
-      },
-      "structureRevision": {
-        "type": "string"
-      },
-      "version": {
-        "example": 1,
-        "type": "integer"
-      }
-    },
-    "required": [
-      "activeInboundTree",
-      "clients",
-      "inboundTraffic",
-      "lastOnlineMap",
-      "onlineEmails",
-      "onlineTree",
-      "revision",
-      "version"
     ],
     "type": "object"
   },
@@ -6536,68 +6224,6 @@ export const SCHEMAS: Record<string, unknown> = {
     ],
     "type": "object"
   },
-  "ProbeResultUI": {
-    "properties": {
-      "cpuPct": {
-        "example": 12.5,
-        "type": "number"
-      },
-      "error": {
-        "type": "string"
-      },
-      "latencyMs": {
-        "example": 42,
-        "type": "integer"
-      },
-      "memPct": {
-        "example": 45.2,
-        "type": "number"
-      },
-      "panelVersion": {
-        "example": "v3.x.x",
-        "type": "string"
-      },
-      "status": {
-        "example": "online",
-        "type": "string"
-      },
-      "unavailableMetrics": {
-        "items": {
-          "type": "string"
-        },
-        "type": "array"
-      },
-      "uptimeSecs": {
-        "example": 86400,
-        "format": "int64",
-        "type": "integer"
-      },
-      "xrayError": {
-        "type": "string"
-      },
-      "xrayState": {
-        "description": "XrayState/XrayError are populated on successful probes even when the node's\nXray core is not healthy. The UI uses them for a distinct \"panel ok, xray failed\" indicator.",
-        "type": "string"
-      },
-      "xrayVersion": {
-        "example": "25.10.31",
-        "type": "string"
-      }
-    },
-    "required": [
-      "cpuPct",
-      "error",
-      "latencyMs",
-      "memPct",
-      "panelVersion",
-      "status",
-      "uptimeSecs",
-      "xrayError",
-      "xrayState",
-      "xrayVersion"
-    ],
-    "type": "object"
-  },
   "Readiness": {
     "description": "Readiness is the host's ability to run any kernel-mode inbound at all.",
     "properties": {
@@ -6868,43 +6494,6 @@ export const SCHEMAS: Record<string, unknown> = {
       "serverNames",
       "spares",
       "target"
-    ],
-    "type": "object"
-  },
-  "RemoteInboundOption": {
-    "properties": {
-      "id": {
-        "example": 7,
-        "type": "integer"
-      },
-      "listen": {
-        "example": "127.0.0.1",
-        "type": "string"
-      },
-      "port": {
-        "example": 443,
-        "type": "integer"
-      },
-      "protocol": {
-        "example": "vless",
-        "type": "string"
-      },
-      "remark": {
-        "example": "VLESS-443",
-        "type": "string"
-      },
-      "tag": {
-        "example": "in-443",
-        "type": "string"
-      }
-    },
-    "required": [
-      "id",
-      "listen",
-      "port",
-      "protocol",
-      "remark",
-      "tag"
     ],
     "type": "object"
   },

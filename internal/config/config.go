@@ -287,3 +287,14 @@ func init() {
 	}
 	_ = copyFile(oldDBPath, newDBPath) // ignore error
 }
+
+// MasterOnly reports whether the panel runs as a control plane without a local
+// Xray core. Docker images of this fork enable it by default; local binaries
+// keep the upstream behaviour unless XUI_MASTER_ONLY is set.
+func MasterOnly() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("XUI_MASTER_ONLY"))) {
+	case "1", "true", "yes", "on":
+		return true
+	}
+	return false
+}

@@ -77,19 +77,6 @@ export const NodeOverviewSchema = z.object({
   fleet: NodeFleetCountsSchema,
 });
 
-export const ProbeResultSchema = z
-  .object({
-    status: z.string(),
-    unavailableMetrics: z.array(z.string()).optional(),
-    latencyMs: z.number().optional(),
-    xrayVersion: z.string().optional(),
-    error: z.string().optional(),
-    // Present on successful probe; used to surface "connected to panel, but xray failed on node".
-    xrayState: z.string().optional(),
-    xrayError: z.string().optional(),
-  })
-  .loose();
-
 export const AgentNodeSchema = z
   .object({
     node: NodeRecordSchema,
@@ -111,46 +98,7 @@ export const AgentNodeFormSchema = z.object({
   groupName: z.string().trim().max(64, 'pages.nodes.groups.tooLong').optional().default(''),
 });
 
-export const NodeFormSchema = z
-  .object({
-    id: z.number().optional(),
-    name: z.string().trim().min(1, 'pages.nodes.toasts.fillRequired'),
-    remark: z.string().optional(),
-    groupName: z.string().trim().max(64, 'pages.nodes.groups.tooLong').optional().default(''),
-    scheme: z.enum(['http', 'https']),
-    address: z.string().trim().min(1, 'pages.nodes.toasts.fillRequired'),
-    port: z.number().int().min(1).max(65535),
-    basePath: z.string(),
-    // mTLS nodes authenticate via the client certificate, so the token is optional
-    // there; every other verify mode still requires one (matches remote.do()).
-    apiToken: z.string().trim(),
-    hasStoredToken: z.boolean().optional().default(false),
-    enable: z.boolean(),
-    allowPrivateAddress: z.boolean(),
-    tlsVerifyMode: z.enum(['verify', 'skip', 'pin', 'mtls']),
-    pinnedCertSha256: z.string().optional().default(''),
-    inboundSyncMode: z.enum(['all', 'selected']).optional().default('all'),
-    // Unmounted when sync mode is "all" (absent from antd onFinish values) and
-    // serialized as null by the backend for a nil slice — tolerate both.
-    inboundTags: z
-      .array(z.string())
-      .nullish()
-      .transform((tags) => tags ?? []),
-    outboundTag: z.string().optional(),
-  })
-  .superRefine((val, ctx) => {
-    if (val.tlsVerifyMode !== 'mtls' && val.apiToken.length === 0 && !val.hasStoredToken) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['apiToken'],
-        message: 'pages.nodes.toasts.fillRequired',
-      });
-    }
-  });
-
 export type NodeRecord = z.infer<typeof NodeRecordSchema>;
-export type ProbeResult = z.infer<typeof ProbeResultSchema>;
-export type NodeFormValues = z.infer<typeof NodeFormSchema>;
 export type AgentNodeFormValues = z.infer<typeof AgentNodeFormSchema>;
 export type AgentNodeCreated = z.infer<typeof AgentNodeSchema>;
 export type AgentToken = z.infer<typeof AgentTokenSchema>;

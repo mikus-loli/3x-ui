@@ -280,121 +280,6 @@ export const sections: readonly Section[] = [
         responseSchemaArray: true,
       },
       {
-        method: 'POST',
-        path: '/panel/api/inbounds/move/:id/preview',
-        summary:
-          'Check a disabled inbound move and return the endpoints, client count and confirmation digest.',
-        requestSchema: {
-          type: 'object',
-          required: ['destinationId'],
-          properties: { destinationId: { type: 'integer', minimum: 0 } },
-        },
-        responseSchema: 'InboundMovePreview',
-      },
-      {
-        method: 'POST',
-        path: '/panel/api/inbounds/move/:id/reserve',
-        summary:
-          'Reserve an inbound using the confirmed preview digest. Destination ID zero selects the master.',
-        requestSchema: {
-          type: 'object',
-          required: ['destinationId', 'snapshotDigest'],
-          properties: {
-            destinationId: { type: 'integer', minimum: 0 },
-            snapshotDigest: { type: 'string' },
-          },
-        },
-        responseSchema: 'InboundMoveStatus',
-      },
-      {
-        method: 'GET',
-        path: '/panel/api/inbounds/move/:id/status',
-        summary: 'Read the latest move of an inbound owned by the signed-in user.',
-        responseSchema: 'InboundMoveStatus',
-      },
-      {
-        method: 'POST',
-        path: '/panel/api/inbounds/move/operation/:operation/start',
-        summary: 'Queue a reserved move. The resulting inbound remains disabled.',
-      },
-      {
-        method: 'POST',
-        path: '/panel/api/inbounds/move/operation/:operation/cancel',
-        summary: 'Cancel a reservation or safely abort before source quiescence.',
-      },
-      {
-        method: 'POST',
-        path: '/panel/api/inbounds/move/operation/:operation/recover',
-        summary:
-          'Check the bound participant evidence and resume a move when the uncertain step is verified.',
-      },
-      {
-        method: 'POST',
-        path: '/panel/api/inbounds/move/enroll/:id',
-        summary:
-          'Use the configured node-admin credential to enroll this panel as a move coordinator on the selected node.',
-      },
-      {
-        method: 'GET',
-        path: '/panel/api/inboundMovePeer/identity',
-        summary:
-          'Internal node protocol. Read the participant ID, incarnation, and protocol version.',
-      },
-      {
-        method: 'POST',
-        path: '/panel/api/inboundMovePeer/enroll',
-        summary: 'Internal node protocol. Enroll a coordinator using a node-admin credential.',
-      },
-      {
-        method: 'POST',
-        path: '/panel/api/inboundMovePeer/preflight',
-        summary:
-          'Internal node protocol. Check that the authenticated participant can stage or release the inbound.',
-      },
-      {
-        method: 'POST',
-        path: '/panel/api/inboundMovePeer/reserve',
-        summary: 'Internal node protocol. Bind a move to an exact local resource.',
-      },
-      {
-        method: 'POST',
-        path: '/panel/api/inboundMovePeer/apply',
-        summary: 'Internal node protocol. Apply one bound disabled move step and return evidence.',
-      },
-      {
-        method: 'POST',
-        path: '/panel/api/inboundMovePeer/status',
-        summary: 'Internal node protocol. Read the receipt of an authenticated operation.',
-      },
-      {
-        method: 'POST',
-        path: '/panel/api/inboundMovePeer/recoveryStatus',
-        summary: 'Internal node protocol. Read authenticated epoch and recovery evidence.',
-      },
-      {
-        method: 'GET',
-        path: '/panel/api/inbounds/trafficSnapshot',
-        summary:
-          'Internal node sync v1: complete raw local counters and online state on every poll. Send the last validated revision to omit unchanged structure. Omitted structure requires a matching cached catalog; a present structure with empty arrays is authoritative. Uses admin, node-admin or node-sync authorization.',
-        params: [
-          {
-            name: 'revision',
-            in: 'query',
-            type: 'string',
-            optional: true,
-            desc: 'Opaque revision of the last validated complete catalog. Omit when no catalog is cached.',
-          },
-          {
-            name: 'structureRevision',
-            in: 'query',
-            type: 'string',
-            optional: true,
-            desc: 'Optional structure cache token returned by a compatible peer. Send 0 to request the token with a full catalog. A matching token permits omission of structure across counter lifecycle changes.',
-          },
-        ],
-        responseSchema: 'NodeTrafficSnapshotV1',
-      },
-      {
         method: 'GET',
         path: '/panel/api/inbounds/list/slim',
         summary:
@@ -410,16 +295,6 @@ export const sections: readonly Section[] = [
         description:
           'Returns no per-client data. Protocols outside the client badge projection, such as Mixed/SOCKS, do not have meaningful client counts. A null online count indicates unavailable or partial coverage. A node-attributed count is based on a legacy node-wide report. observedAt and optional nextRefreshAt are Unix milliseconds and describe the client expiry thresholds for this observation. Admin and node-admin tokens and panel sessions can access this endpoint.',
         responseSchema: 'InboundSummaryRow',
-        responseSchemaArray: true,
-      },
-      {
-        method: 'GET',
-        path: '/panel/api/inbounds/catalog',
-        summary:
-          'List inbound metadata for the authenticated user. Returns id, tag, remark, listen, protocol, and port for remote ID lookup and reconciliation.',
-        description:
-          'Available to panel sessions, admin, node-admin, and node-sync tokens. The catalog queries only metadata columns. An empty catalog is returned as an empty array.',
-        responseSchema: 'RemoteInboundOption',
         responseSchemaArray: true,
       },
       {
@@ -557,42 +432,6 @@ export const sections: readonly Section[] = [
       },
       {
         method: 'POST',
-        path: '/panel/api/inbounds/:id/guardedRemark',
-        summary: 'Reconcile the remark of an independent inbound during a pending node delete.',
-        description:
-          'Internal master-to-node operation. The receiver checks the expected tag, local ownership and stored client memberships before saving the remark. An ambiguous scope or matching pending client returns HTTP 200 with success:false and obj.deleteFenceBlocked:true. The operation leaves client attachments and the running core intact.',
-        params: [
-          { name: 'id', in: 'path', type: 'number', desc: 'Inbound ID on the receiver.' },
-          {
-            name: 'X-3x-Master-Push',
-            in: 'header',
-            type: 'string',
-            enum: ['1'],
-            desc: 'Required on a master push.',
-          },
-          {
-            name: 'tag',
-            in: 'body (form)',
-            type: 'string',
-            desc: 'Expected receiver inbound tag.',
-          },
-          {
-            name: 'remark',
-            in: 'body (form)',
-            type: 'string',
-            desc: 'Desired remark. Omit or pass an empty string to clear it.',
-            optional: true,
-          },
-          {
-            name: 'deleteFenceEmail',
-            in: 'body (form)',
-            type: 'string[]',
-            desc: 'Pending client emails on this receiver. Send one to 64 repeated form values.',
-          },
-        ],
-      },
-      {
-        method: 'POST',
         path: '/panel/api/inbounds/:id/subSortIndex',
         summary:
           'Set only the subscription sort order. Reads the stored inbound, so a reorder cannot carry a stale client list over a concurrent edit.',
@@ -633,28 +472,6 @@ export const sections: readonly Section[] = [
             desc: 'JSON-encoded inbound payload.',
           },
         ],
-      },
-      {
-        method: 'POST',
-        path: '/panel/api/inbounds/pushClientTraffics',
-        summary:
-          "Receive a master panel's aggregated per-client usage, keyed by the master's GUID. Stored in a side table used only for the UI display overlay and local quota enforcement — never folded into the local counters that masters poll, so delta accounting stays intact. Called panel-to-panel by the node traffic sync job.",
-        params: [
-          {
-            name: 'masterGuid',
-            in: 'body (json)',
-            type: 'string',
-            desc: 'Stable GUID of the pushing master panel.',
-          },
-          {
-            name: 'traffics',
-            in: 'body (json)',
-            type: 'object[]',
-            desc: 'Client traffic rows; only email/up/down are read.',
-          },
-        ],
-        body: '{\n  "masterGuid": "9f6c2d-…",\n  "traffics": [\n    { "email": "alice", "up": 1048576, "down": 2097152 }\n  ]\n}',
-        response: '{\n  "success": true\n}',
       },
       {
         method: 'GET',
@@ -907,22 +724,6 @@ export const sections: readonly Section[] = [
       },
       {
         method: 'GET',
-        path: '/panel/api/server/getWebCertFiles',
-        summary:
-          'Return this panel\'s own web TLS certificate and key file paths. The central panel calls it on a node (via the node API token) so "Set Cert from Panel" fills a node-assigned inbound with paths that exist on the node.',
-        response:
-          '{\n  "success": true,\n  "obj": {\n    "webCertFile": "/root/cert/example.com/fullchain.pem",\n    "webKeyFile": "/root/cert/example.com/privkey.pem"\n  }\n}',
-      },
-      {
-        method: 'GET',
-        path: '/panel/api/server/descendants',
-        summary:
-          'Read-only summaries (guid, parentGuid, name, address, status, versions) of the nodes this panel manages. A parent panel calls it on a node (via the node API token) to surface transitive sub-nodes in a chained topology. Counts are computed by the parent, not returned here.',
-        response:
-          '{\n  "success": true,\n  "obj": [\n    {\n      "guid": "c3d4-...",\n      "parentGuid": "a1b2-...",\n      "name": "Node3",\n      "address": "10.0.0.3",\n      "status": "online"\n    }\n  ]\n}',
-      },
-      {
-        method: 'GET',
         path: '/panel/api/server/getNewX25519Cert',
         summary: 'Generate a new X25519 keypair for Reality.',
         response:
@@ -960,22 +761,6 @@ export const sections: readonly Section[] = [
         summary:
           'Reload Xray with the current config. Typically required after structural inbound or routing changes.',
         errorResponse: '{\n  "success": false,\n  "msg": "Xray config is invalid: ..."\n}',
-      },
-      {
-        method: 'POST',
-        path: '/panel/api/server/dropDepletedSessions',
-        summary: 'Verify session cutoff for depleted clients on the enrolled receiver.',
-        description:
-          'Available to panel sessions and admin, node-admin and node-sync tokens. The receiver GUID and every email are required. A success acknowledges cutoff for the requested inactive clients. If credentials are still active, retry after reconciliation. Older receivers do not provide this endpoint.',
-        requestSchema: {
-          type: 'object',
-          required: ['guid', 'emails'],
-          properties: {
-            guid: { type: 'string', minLength: 1 },
-            emails: { type: 'array', minItems: 1, items: { type: 'string', minLength: 1 } },
-          },
-        },
-        body: JSON.stringify({ guid: 'receiver-panel-guid', emails: ['depleted@example.test'] }),
       },
       {
         method: 'POST',
@@ -2624,7 +2409,7 @@ export const sections: readonly Section[] = [
     id: 'nodes',
     title: 'Nodes',
     description:
-      'Manage remote 3x-ui panels acting as nodes for a central panel. All endpoints under /panel/api/nodes.',
+      'Manage push-only agent nodes that report in to this panel. All endpoints under /panel/api/nodes.',
     endpoints: [
       {
         method: 'GET',
@@ -2646,29 +2431,8 @@ export const sections: readonly Section[] = [
         method: 'GET',
         path: '/panel/api/nodes/overview',
         summary:
-          'Read the local panel, unique fleet client counts and sampled remote host telemetry.',
+          'Read the local panel, unique fleet client counts and agent-reported host telemetry.',
         responseSchema: 'NodeOverview',
-      },
-      {
-        method: 'POST',
-        path: '/panel/api/nodes/mtls/ca',
-        summary:
-          "This panel's node-auth CA certificate (public, PEM) to paste into a node's mTLS trust setting. Lazily mints the CA and the master client cert on first call. Pair with setting tlsVerifyMode=mtls on the node.",
-        response:
-          '{\n  "success": true,\n  "obj": {\n    "caCert": "-----BEGIN CERTIFICATE-----\\n...\\n-----END CERTIFICATE-----\\n"\n  }\n}',
-      },
-      {
-        method: 'POST',
-        path: '/panel/api/nodes/mtls/trustCA',
-        summary:
-          "Set the CA certificate this panel trusts for incoming node-API client certificates (this panel acting as a node). Paste the managing panel's CA (from nodes/mtls/ca). An empty caCert disables it. A non-empty value must be a PEM certificate. Applied on the next panel restart.",
-        body: '{\n  "caCert": "-----BEGIN CERTIFICATE-----\\n...\\n-----END CERTIFICATE-----\\n"\n}',
-      },
-      {
-        method: 'POST',
-        path: '/panel/api/nodes/mtls/reloadClient',
-        summary:
-          'Validate the stored master mTLS client credential and invalidate cached transports. Each transport closes its old idle pool and rebuilds with the rotated certificate before its next request.',
       },
       {
         method: 'GET',
@@ -2676,44 +2440,6 @@ export const sections: readonly Section[] = [
         summary: 'Fetch a single node by ID.',
         params: [{ name: 'id', in: 'path', type: 'number', desc: 'Node ID.' }],
         responseSchema: 'NodeView',
-      },
-      {
-        method: 'GET',
-        path: '/panel/api/nodes/webCert/:id',
-        summary:
-          'Fetch a node\'s own web TLS certificate/key file paths (proxied to the node). Used by the inbound form\'s "Set Cert from Panel" so a node-assigned inbound gets paths that exist on the node, not the central panel.',
-        params: [{ name: 'id', in: 'path', type: 'number', desc: 'Node ID.' }],
-        response:
-          '{\n  "success": true,\n  "obj": {\n    "webCertFile": "/root/cert/example.com/fullchain.pem",\n    "webKeyFile": "/root/cert/example.com/privkey.pem"\n  }\n}',
-      },
-      {
-        method: 'POST',
-        path: '/panel/api/nodes/add',
-        summary:
-          'Register a new remote node. Provide its URL, write-only apiToken, and optional remark / allowPrivateAddress flag. Responses expose hasApiToken only.',
-        body: '{\n  "name": "de-fra-1",\n  "remark": "",\n  "groupName": "HK",\n  "scheme": "https",\n  "address": "node1.example.com",\n  "port": 2053,\n  "basePath": "/",\n  "apiToken": "abcdef...",\n  "clearApiToken": false,\n  "enable": true,\n  "allowPrivateAddress": false\n}',
-        responseSchema: 'NodeView',
-      },
-      {
-        method: 'POST',
-        path: '/panel/api/nodes/update/:id',
-        summary:
-          'Replace a node\u2019s connection details. apiToken is write-only: omit it or send an empty string to keep the stored token; set clearApiToken=true to clear it.',
-        params: [{ name: 'id', in: 'path', type: 'number', desc: 'Node ID.' }],
-        body: '{\n  "name": "de-fra-1",\n  "remark": "",\n  "groupName": "HK",\n  "scheme": "https",\n  "address": "node1.example.com",\n  "port": 2053,\n  "basePath": "/",\n  "apiToken": "",\n  "clearApiToken": false,\n  "enable": true,\n  "allowPrivateAddress": false\n}',
-      },
-      {
-        method: 'POST',
-        path: '/panel/api/nodes/del/:id',
-        summary: 'Delete a node. Inbounds bound to it are not auto-migrated.',
-        params: [{ name: 'id', in: 'path', type: 'number', desc: 'Node ID.' }],
-      },
-      {
-        method: 'POST',
-        path: '/panel/api/nodes/setEnable/:id',
-        summary: 'Pause or resume traffic sync with this node.',
-        params: [{ name: 'id', in: 'path', type: 'number', desc: 'Node ID.' }],
-        body: '{\n  "enable": true\n}',
       },
       {
         method: 'POST',
@@ -2725,76 +2451,24 @@ export const sections: readonly Section[] = [
       },
       {
         method: 'POST',
-        path: '/panel/api/nodes/test',
-        summary:
-          'Probe a node without saving it. Uses the body as connection details and returns the same heartbeat snapshot a registered node would have.',
-        body: '{\n  "scheme": "https",\n  "address": "node1.example.com",\n  "port": 2053,\n  "basePath": "/",\n  "apiToken": "abcdef..."\n}',
-        responseSchema: 'ProbeResultUI',
-      },
-      {
-        method: 'POST',
-        path: '/panel/api/nodes/certFingerprint',
-        summary:
-          "Connect to the node over HTTPS without verifying its certificate and return the leaf certificate's SHA-256 (base64). Used by the Add/Edit Node dialog to fetch and pin a self-signed certificate. Uses the same body as /test.",
-        body: '{\n  "scheme": "https",\n  "address": "node1.example.com",\n  "port": 2053,\n  "basePath": "/"\n}',
-        response: '{\n  "success": true,\n  "obj": "k3b1...base64-sha256...="\n}',
-      },
-      {
-        method: 'POST',
-        path: '/panel/api/nodes/inbounds',
-        summary:
-          'Use unsaved node connection details to list the remote inbounds available for selective import.',
-        body: '{\n  "name": "de-fra-1",\n  "scheme": "https",\n  "address": "node1.example.com",\n  "port": 2053,\n  "basePath": "/",\n  "apiToken": "abcdef..."\n}',
-        response:
-          '{\n  "success": true,\n  "obj": [\n    { "tag": "inbound-443", "remark": "VLESS", "protocol": "vless", "port": 443 }\n  ]\n}',
-      },
-      {
-        method: 'POST',
-        path: '/panel/api/nodes/probe/:id',
-        summary: 'Probe an existing node, updating its cached health state.',
+        path: '/panel/api/nodes/del/:id',
+        summary: 'Delete a node. Inbounds bound to it are not auto-migrated.',
         params: [{ name: 'id', in: 'path', type: 'number', desc: 'Node ID.' }],
       },
       {
-        method: 'GET',
-        path: '/panel/api/nodes/probeHistory/:id',
-        summary:
-          'Recent probe results retained in panel memory for one node, oldest first (up to 100, cleared on restart). Optional hours query limits the window and defaults to 24.',
-        params: [
-          { name: 'id', in: 'path', type: 'number', desc: 'Node ID.' },
-          {
-            name: 'hours',
-            in: 'query',
-            type: 'integer',
-            desc: 'How many hours back to return. Defaults to 24; capped at 168.',
-            optional: true,
-            defaultValue: 24,
-          },
-        ],
-        response:
-          '{\n  "success": true,\n  "obj": [\n    { "time": 1700000000, "ms": 42, "ok": true },\n    { "time": 1700000010, "ms": 0, "ok": false, "error": "probe failed: connection refused" }\n  ]\n}',
+        method: 'POST',
+        path: '/panel/api/nodes/setEnable/:id',
+        summary: 'Pause or resume this node.',
+        params: [{ name: 'id', in: 'path', type: 'number', desc: 'Node ID.' }],
+        body: '{\n  "enable": true\n}',
       },
+
       {
         method: 'POST',
         path: '/panel/api/nodes/restartXray/:id',
         summary:
           'Restart Xray on one enabled, directly configured node. Active Xray connections are interrupted. Uses the node runtime and accepts admin, node-admin or node-sync credentials on the node. A stale heartbeat does not prevent the request.',
         params: [{ name: 'id', in: 'path', type: 'number', desc: 'Node ID.' }],
-      },
-      {
-        method: 'POST',
-        path: '/panel/api/nodes/restartPanel/:id',
-        summary:
-          'Request a restart of the panel and subscription services on one enabled, directly configured node. Requires admin or node-admin credentials on the node; mTLS requires an explicit node-admin bearer token. Success acknowledges scheduling, before the three-second restart delay. A stale heartbeat does not prevent the request. Older nodes may reject node-admin access until upgraded.',
-        params: [{ name: 'id', in: 'path', type: 'number', desc: 'Node ID.' }],
-      },
-      {
-        method: 'POST',
-        path: '/panel/api/nodes/updatePanel',
-        summary:
-          'Trigger the official panel self-updater on each given node (downloads the latest release and restarts). Only enabled, online nodes are updated; offline/disabled ones are reported as skipped. Set "dev": true to move the nodes to the rolling per-commit dev channel instead of the latest stable release. Returns a per-node result list.',
-        body: '{\n  "ids": [1, 2, 3],\n  "dev": false\n}',
-        response:
-          '{\n  "success": true,\n  "obj": [\n    { "id": 1, "name": "de-1", "ok": true },\n    { "id": 2, "name": "fr-1", "ok": false, "error": "node is offline" }\n  ]\n}',
       },
       {
         method: 'POST',

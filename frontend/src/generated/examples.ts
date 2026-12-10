@@ -1312,27 +1312,6 @@ export const EXAMPLES: Record<string, unknown> = {
     "peerOffset": 50,
     "totalPeers": 120
   },
-  "InboundMovePreview": {
-    "clientCount": 80,
-    "inboundId": 42,
-    "port": 443,
-    "snapshotDigest": "",
-    "sourceAddress": "192.0.2.1",
-    "sourceName": "Master",
-    "sourceNodeId": 0,
-    "targetAddress": "192.0.2.2",
-    "targetName": "Edge",
-    "targetNodeId": 2,
-    "wasEnabled": true
-  },
-  "InboundMoveStatus": {
-    "inboundId": 0,
-    "operationId": "",
-    "phase": "",
-    "sourceNodeId": 0,
-    "step": "",
-    "targetNodeId": 0
-  },
   "InboundOption": {
     "awgServer": null,
     "enable": true,
@@ -1515,22 +1494,6 @@ export const EXAMPLES: Record<string, unknown> = {
     "xrayState": "",
     "xrayVersion": "25.10.31"
   },
-  "NodeClientTraffic": {
-    "down": 2097152,
-    "email": "user1",
-    "enable": true,
-    "expiryTime": 1735689600000,
-    "id": 14825,
-    "inboundId": 1,
-    "lastOnline": 1735680000000,
-    "reset": 0,
-    "resetCount": 0,
-    "resetDay": 0,
-    "resetMax": 0,
-    "resetWeekday": 0,
-    "total": 10737418240,
-    "up": 1048576
-  },
   "NodeFleetCounts": {
     "activeCount": 90,
     "clientCount": 100,
@@ -1545,11 +1508,6 @@ export const EXAMPLES: Record<string, unknown> = {
     "ids": [
       0
     ]
-  },
-  "NodeInboundTraffic": {
-    "down": 0,
-    "id": 1,
-    "up": 0
   },
   "NodeMasterView": {
     "counts": {
@@ -1625,21 +1583,6 @@ export const EXAMPLES: Record<string, unknown> = {
       null
     ]
   },
-  "NodeSnapshotAttachment": {
-    "email": "user1",
-    "inboundId": 1
-  },
-  "NodeSnapshotStructure": {
-    "attachments": [
-      {
-        "email": "user1",
-        "inboundId": 1
-      }
-    ],
-    "inbounds": [
-      null
-    ]
-  },
   "NodeTelemetry": {
     "cpuPct": 12.5,
     "load1": 0.25,
@@ -1658,43 +1601,6 @@ export const EXAMPLES: Record<string, unknown> = {
     "tcpCount": 75,
     "udpCount": 12,
     "uptimeSecs": 3600
-  },
-  "NodeTrafficSnapshotV1": {
-    "activeInboundTree": {},
-    "clients": [
-      {
-        "down": 2097152,
-        "email": "user1",
-        "enable": true,
-        "expiryTime": 1735689600000,
-        "id": 14825,
-        "inboundId": 1,
-        "lastOnline": 1735680000000,
-        "reset": 0,
-        "resetCount": 0,
-        "resetDay": 0,
-        "resetMax": 0,
-        "resetWeekday": 0,
-        "total": 10737418240,
-        "up": 1048576
-      }
-    ],
-    "inboundTraffic": [
-      {
-        "down": 0,
-        "id": 1,
-        "up": 0
-      }
-    ],
-    "lastOnlineMap": {},
-    "onlineEmails": [
-      ""
-    ],
-    "onlineTree": {},
-    "revision": "0000000000000000000000000000000000000000000000000000000000000001",
-    "structure": null,
-    "structureRevision": "",
-    "version": 1
   },
   "NodeView": {
     "activeCount": 20,
@@ -1786,21 +1692,6 @@ export const EXAMPLES: Record<string, unknown> = {
     "tag": "inbound-51820",
     "up": 1048576
   },
-  "ProbeResultUI": {
-    "cpuPct": 12.5,
-    "error": "",
-    "latencyMs": 42,
-    "memPct": 45.2,
-    "panelVersion": "v3.x.x",
-    "status": "online",
-    "unavailableMetrics": [
-      ""
-    ],
-    "uptimeSecs": 86400,
-    "xrayError": "",
-    "xrayState": "",
-    "xrayVersion": "25.10.31"
-  },
   "Readiness": {
     "blockers": [
       {
@@ -1871,14 +1762,6 @@ export const EXAMPLES: Record<string, unknown> = {
       "www.example.com:443"
     ],
     "target": "old.example.com:443"
-  },
-  "RemoteInboundOption": {
-    "id": 7,
-    "listen": "127.0.0.1",
-    "port": 443,
-    "protocol": "vless",
-    "remark": "VLESS-443",
-    "tag": "in-443"
   },
   "ServerSettings": {
     "clientAllowedIPs": "",

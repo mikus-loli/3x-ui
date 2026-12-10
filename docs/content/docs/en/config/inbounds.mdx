@@ -47,16 +47,14 @@ exist in a shorter month, the reset runs on that month's last day.
 Enable **Keep client usage** to reset only the inbound's counters on its schedule.
 Clients keep their accumulated usage until their own reset. With the switch off,
 the schedule also resets the attached clients' usage, including their usage on
-other inbounds. Upgrade the master and the nodes hosting the inbound before
-enabling this option on a managed inbound.
+other inbounds.
 </Step>
 
 </Steps>
 
-Enabled TLS inbounds require a usable certificate and matching private key on the panel that hosts the inbound.
-For a node-assigned inbound, install the files on that node before enabling the inbound. A local file takes precedence over inline content when both reach Xray.
+Enabled TLS inbounds require a usable certificate and matching private key on the host that serves the inbound.
+For an agent-assigned inbound, the paths you enter must exist on the agent host. A local file takes precedence over inline content when both reach Xray.
 You can save a disabled inbound while preparing its certificates. If activation is refused, correct the certificate field identified in the error and then enable the inbound.
-Older receiving nodes may still accept invalid certificate paths.
 Update files as a matching pair during renewal. Live listener changes prepare the certificate and key before replacing the handler and keep the source paths for Xray renewal.
 A full restart checks the candidate before stopping a running core. The new process reads the files again at startup, so a renewal during startup can still fail. Recovery after a failed start is tracked in [#7443](https://github.com/MHSanaei/3x-ui/issues/7443).
 
@@ -90,10 +88,10 @@ The inbound editor accepts these protocols:
 
 Fallbacks let a single TLS port (e.g. `443`) serve more than one protocol — for
 example VLESS **and** Trojan — by routing unmatched handshakes to a child
-inbound. In 3x-ui, fallbacks are managed in the panel (a master inbound's
-**Fallbacks** list) rather than hand-written into JSON.
+inbound. In 3x-ui, fallbacks are managed in the panel (the inbound's **Fallbacks**
+list) rather than hand-written into JSON.
 
-Fallbacks are available only when the master inbound is:
+Fallbacks are available only when the parent inbound is:
 
 - **VLESS** or **Trojan**,
 - on the raw **TCP** transport,
@@ -101,7 +99,7 @@ Fallbacks are available only when the master inbound is:
 
 Each fallback rule targets a child inbound and can match on `path`, `alpn`, and
 `dest`. Client share links for a fallback child are automatically rewritten to
-advertise the master's address, port, and TLS.
+advertise the parent's address, port, and TLS.
 
 ## Not sure which to pick?
 

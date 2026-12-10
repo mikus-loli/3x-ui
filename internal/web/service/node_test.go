@@ -1,15 +1,7 @@
 package service
 
 import (
-	"context"
-	"net"
-	"net/http"
-	"net/http/httptest"
-	"net/url"
-	"strconv"
-	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/runtime"
@@ -55,43 +47,6 @@ func TestNodeMetricKey(t *testing.T) {
 		if got != c.want {
 			t.Fatalf("nodeMetricKey(%d, %q) = %q, want %q", c.id, c.metric, got, c.want)
 		}
-	}
-}
-
-func TestHeartbeatPatch_ToUI_OnlineCopiesFields(t *testing.T) {
-	p := HeartbeatPatch{
-		Status:       "ignored-source",
-		LatencyMs:    42,
-		XrayVersion:  "1.8.4",
-		PanelVersion: "3.0.0",
-		CpuPct:       12.5,
-		MemPct:       33.3,
-		UptimeSecs:   12345,
-		LastError:    "",
-	}
-	ui := p.ToUI(true)
-	if ui.Status != "online" {
-		t.Fatalf("Status = %q, want online", ui.Status)
-	}
-	if ui.LatencyMs != 42 || ui.XrayVersion != "1.8.4" || ui.PanelVersion != "3.0.0" {
-		t.Fatalf("scalar copy mismatch: %+v", ui)
-	}
-	if ui.CpuPct != 12.5 || ui.MemPct != 33.3 || ui.UptimeSecs != 12345 {
-		t.Fatalf("metric copy mismatch: %+v", ui)
-	}
-	if ui.Error != "" {
-		t.Fatalf("Error = %q, want empty", ui.Error)
-	}
-}
-
-func TestHeartbeatPatch_ToUI_OfflinePreservesError(t *testing.T) {
-	p := HeartbeatPatch{LastError: "connection refused"}
-	ui := p.ToUI(false)
-	if ui.Status != "offline" {
-		t.Fatalf("Status = %q, want offline", ui.Status)
-	}
-	if ui.Error != "connection refused" {
-		t.Fatalf("Error = %q, want %q", ui.Error, "connection refused")
 	}
 }
 
@@ -256,35 +211,5 @@ func TestFilterNodeSnapshotKeepsAdoptedAlias(t *testing.T) {
 
 	if len(snap.Inbounds) != 1 || snap.Inbounds[0].Tag != "deployed-alias" {
 		t.Fatalf("filtered snapshot = %#v, want adopted alias only", snap.Inbounds)
-	}
-}
-
-// The probe builds a transport per call; what it parks would stay open for as long
-// as the node, an untrusted peer, keeps the connection.
-func TestFetchCertFingerprintLeavesNoIdleConnection(t *testing.T) {
-	var open atomic.Int32
-	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
-	server.Config.ConnState = func(_ net.Conn, state http.ConnState) {
-		switch state {
-		case http.StateNew:
-			open.Add(1)
-		case http.StateClosed, http.StateHijacked:
-			open.Add(-1)
-		}
-	}
-	server.StartTLS()
-	t.Cleanup(server.Close)
-	u, _ := url.Parse(server.URL)
-	port, _ := strconv.Atoi(u.Port())
-	node := &model.Node{Scheme: "https", Address: u.Hostname(), Port: port, AllowPrivateAddress: true}
-	if _, err := (&NodeService{}).FetchCertFingerprint(context.Background(), node); err != nil {
-		t.Fatalf("FetchCertFingerprint: %v", err)
-	}
-	deadline := time.Now().Add(2 * time.Second)
-	for open.Load() != 0 && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
-	}
-	if n := open.Load(); n != 0 {
-		t.Fatalf("%d connection(s) to the node still open after the probe", n)
 	}
 }

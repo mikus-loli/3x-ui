@@ -88,7 +88,6 @@ func (s *InboundService) addTraffic(account func(*gorm.DB) error) (needRestart b
 	s.resetMtprotoClientQuotas(renewed)
 	// Off the serial writer: a hanging node must not stall traffic accounting.
 	needRestart = s.applyTrafficRemotePlans(remotePlans, remoteTurns) || needRestart
-	dispatchRemoteDepletion()
 	return
 }
 
@@ -105,10 +104,6 @@ func (s *InboundService) maintainTrafficLocked() (bool, bool, []trafficInboundUp
 		clientsDisabled      bool
 		disabledClientsCount int64
 	)
-	restartRemote, settingErr := (&SettingService{}).GetRestartXrayOnClientDepleted()
-	if settingErr != nil {
-		logger.Warning("get RestartXrayOnClientDepleted failed:", settingErr)
-	}
 	batch := newTrafficMutationBatch()
 	err := database.GetDB().Transaction(func(tx *gorm.DB) error {
 		if err := database.LockPostgresWriter(tx); err != nil {
@@ -122,7 +117,7 @@ func (s *InboundService) maintainTrafficLocked() (bool, bool, []trafficInboundUp
 			logger.Debugf("%v clients renewed", count)
 		}
 
-		needRestart1, count, nodeIDs, err := s.disableInvalidClients(tx, batch)
+		needRestart1, count, _, err := s.disableInvalidClients(tx, batch)
 		if err != nil {
 			return fmt.Errorf("disable invalid clients: %w", err)
 		}
@@ -143,11 +138,6 @@ func (s *InboundService) maintainTrafficLocked() (bool, bool, []trafficInboundUp
 		}
 		needRestart = needRestart0 || needRestart1 || needRestart2
 		clientsDisabled = disabledClientsCount > 0
-		if restartRemote && len(nodeIDs) > 0 {
-			if err := queueRemoteDepletion(tx, nodeIDs); err != nil {
-				return fmt.Errorf("queue remote depletion: %w", err)
-			}
-		}
 		return nil
 	})
 	if err != nil {
@@ -837,23 +827,18 @@ func (s *InboundService) ResetClientTrafficByEmail(clientEmail string) error {
 }
 
 func (s *InboundService) ResetClientTraffic(id int, clientEmail string) (needRestart bool, err error) {
-	var ownNode *int
 	err = submitTrafficWrite(func() error {
 		var inner error
-		needRestart, ownNode, inner = s.resetClientTrafficLocked(id, clientEmail)
+		needRestart, inner = s.resetClientTrafficLocked(id, clientEmail)
 		return inner
 	})
 	if err == nil {
 		s.resetMtprotoClientQuota(clientEmail)
-		// Siblings on other nodes are delivered by their own inbound's reset.
-		if ownNode != nil {
-			s.deliverNodeResetsNow([]int{*ownNode})
-		}
 	}
 	return
 }
 
-func (s *InboundService) resetClientTrafficLocked(id int, clientEmail string) (bool, *int, error) {
+func (s *InboundService) resetClientTrafficLocked(id int, clientEmail string) (bool, error) {
 	needRestart := false
 	var reenablePlan *trafficLocalApplyPlan
 	var reenableNodeID *int
@@ -863,20 +848,20 @@ func (s *InboundService) resetClientTrafficLocked(id int, clientEmail string) (b
 
 	traffic, err := s.GetClientTrafficByEmail(clientEmail)
 	if err != nil {
-		return false, nil, err
+		return false, err
 	}
 	keepOff, err := handDisabledEmails(database.GetDB(), []string{clientEmail})
 	if err != nil {
-		return false, nil, err
+		return false, err
 	}
 	handDisabled := len(keepOff) > 0
 	inbound, err := s.GetInbound(id)
 	if err != nil {
-		return false, nil, err
+		return false, err
 	}
 	clients, err := s.GetClients(inbound)
 	if err != nil {
-		return false, nil, err
+		return false, err
 	}
 	// Check each stored entry: the first reset already enables the shared
 	// row. A row-only check would leave sibling inbounds disabled.
@@ -894,7 +879,7 @@ func (s *InboundService) resetClientTrafficLocked(id int, clientEmail string) (b
 			var oldSettings map[string]any
 			err = json.Unmarshal([]byte(inbound.Settings), &oldSettings)
 			if err != nil {
-				return false, nil, err
+				return false, err
 			}
 			cipher, _ = oldSettings["method"].(string)
 		}
@@ -927,9 +912,6 @@ func (s *InboundService) resetClientTrafficLocked(id int, clientEmail string) (b
 		if err := tx.Where("email = ?", clientEmail).Delete(&model.NodeClientTraffic{}).Error; err != nil {
 			return err
 		}
-		if _, err := queueNodeResets(tx, []string{clientEmail}); err != nil {
-			return err
-		}
 		if err := tx.Model(model.Inbound{}).
 			Where("id = ?", id).
 			Update("last_traffic_reset_time", now).Error; err != nil {
@@ -954,7 +936,7 @@ func (s *InboundService) resetClientTrafficLocked(id int, clientEmail string) (b
 		}
 		return nil
 	}); err != nil {
-		return false, nil, err
+		return false, err
 	}
 	if flipStoredEntry {
 		// The entry left the subscription in its disabled state; a just
@@ -968,7 +950,7 @@ func (s *InboundService) resetClientTrafficLocked(id int, clientEmail string) (b
 		needRestart = s.applyTrafficMutationBatch(&trafficMutationBatch{localPlans: []trafficLocalApplyPlan{*reenablePlan}})
 	}
 
-	return needRestart, inbound.NodeID, nil
+	return needRestart, nil
 }
 
 // ResetAllTraffics zeroes every inbound's counters and brings back the inbounds a traffic

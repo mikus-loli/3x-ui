@@ -305,14 +305,11 @@ export function useSecurityActions({
   const setCertFromPanel = async (certName: number) => {
     setSaving(true);
     try {
-      /*
-       * Node-assigned inbounds run on the node, so their cert files must be the
-       * node's own paths (fetched through the central panel), not this panel's.
-       */
-      const msg =
-        typeof nodeId === 'number'
-          ? await HttpUtil.get(`/panel/api/nodes/webCert/${nodeId}`, undefined, { silent: true })
-          : await HttpUtil.post('/panel/api/setting/all', undefined, { silent: true });
+      if (typeof nodeId === 'number') {
+        messageApi.warning(t('pages.inbounds.nodeCertManual'));
+        return;
+      }
+      const msg = await HttpUtil.post('/panel/api/setting/all', undefined, { silent: true });
       if (!msg?.success) {
         messageApi.warning(msg?.msg || t('pages.inbounds.setDefaultCertEmpty'));
         return;

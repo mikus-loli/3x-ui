@@ -91,7 +91,6 @@ func (s *ClientService) BulkResetTrafficWithRestart(inboundSvc *InboundService, 
 	}
 	var affected int64
 	var restore []string
-	var resetNodes []int
 	err = submitTrafficWrite(func() error {
 		db := database.GetDB()
 		return db.Transaction(func(tx *gorm.DB) error {
@@ -117,16 +116,13 @@ func (s *ClientService) BulkResetTrafficWithRestart(inboundSvc *InboundService, 
 					return err
 				}
 			}
-			var qErr error
-			resetNodes, qErr = queueNodeResets(tx, cleanEmails)
-			return qErr
+			return nil
 		})
 	})
 	if err != nil {
 		return 0, false, err
 	}
 	inboundSvc.resetMtprotoClientQuotas(cleanEmails)
-	inboundSvc.deliverNodeResetsNow(resetNodes)
 	needRestart := false
 	// After the zeroing, as in ResetTrafficByEmail: enabling a still-depleted
 	// client first lets the next traffic tick switch it off again.
@@ -150,18 +146,16 @@ func (s *ClientService) BulkResetTrafficWithRestart(inboundSvc *InboundService, 
 }
 
 func (s *ClientService) ResetAllClientTraffics(inboundSvc *InboundService, id int) (bool, error) {
-	var resetNodes []int
 	var resetEmails, restore []string
 	err := submitTrafficWrite(func() error {
 		var inner error
-		resetEmails, restore, resetNodes, inner = s.resetAllClientTrafficsLocked(id)
+		resetEmails, restore, inner = s.resetAllClientTrafficsLocked(id)
 		return inner
 	})
 	if err != nil {
 		return false, err
 	}
 	inboundSvc.resetMtprotoClientQuotas(resetEmails)
-	inboundSvc.deliverNodeResetsNow(resetNodes)
 	needRestart := false
 	if len(restore) > 0 {
 		var enableErr error
@@ -172,10 +166,9 @@ func (s *ClientService) ResetAllClientTraffics(inboundSvc *InboundService, id in
 	return needRestart, nil
 }
 
-func (s *ClientService) resetAllClientTrafficsLocked(id int) ([]string, []string, []int, error) {
+func (s *ClientService) resetAllClientTrafficsLocked(id int) ([]string, []string, error) {
 	db := database.GetDB()
 	now := time.Now().Unix() * 1000
-	var resetNodes []int
 	var reset, restore []string
 
 	if err := db.Transaction(func(tx *gorm.DB) error {
@@ -227,9 +220,6 @@ func (s *ClientService) resetAllClientTrafficsLocked(id int) ([]string, []string
 				return err
 			}
 		}
-		if resetNodes, qErr = queueNodeResets(tx, resetEmails); qErr != nil {
-			return qErr
-		}
 
 		inboundWhereText := "id "
 		if id == -1 {
@@ -244,30 +234,29 @@ func (s *ClientService) resetAllClientTrafficsLocked(id int) ([]string, []string
 
 		return result.Error
 	}); err != nil {
-		return nil, nil, nil, err
+		return nil, nil, err
 	}
-	return reset, restore, resetNodes, nil
+	return reset, restore, nil
 }
 
 func (s *ClientService) ResetAllTraffics() (bool, error) {
 	var affected int64
-	var resetNodes []int
 	var restore []string
 	err := submitTrafficWrite(func() error {
 		return database.GetDB().Transaction(func(tx *gorm.DB) error {
-			var qErr error
-			if restore, qErr = quotaDisabledEmails(tx, nil); qErr != nil {
-				return qErr
+			var err error
+			if restore, err = quotaDisabledEmails(tx, nil); err != nil {
+				return err
 			}
-			keepOff, qErr := handDisabledEmails(tx, nil)
-			if qErr != nil {
-				return qErr
+			keepOff, err := handDisabledEmails(tx, nil)
+			if err != nil {
+				return err
 			}
 			if err := adjustAllGroupBaselinesForRemovedTraffic(tx); err != nil {
 				return err
 			}
-			if affected, qErr = zeroClientTraffics(tx, nil, keepOff); qErr != nil {
-				return qErr
+			if affected, err = zeroClientTraffics(tx, nil, keepOff); err != nil {
+				return err
 			}
 			if err := tx.Where("1 = 1").Delete(&model.ClientGlobalTraffic{}).Error; err != nil {
 				return err
@@ -275,8 +264,7 @@ func (s *ClientService) ResetAllTraffics() (bool, error) {
 			if err := tx.Where("1 = 1").Delete(&model.NodeClientTraffic{}).Error; err != nil {
 				return err
 			}
-			resetNodes, qErr = queueNodeResets(tx, nil)
-			return qErr
+			return nil
 		})
 	})
 	if err != nil {
@@ -284,7 +272,6 @@ func (s *ClientService) ResetAllTraffics() (bool, error) {
 	}
 	inbounds := &InboundService{}
 	inbounds.resetAllMtprotoQuotas()
-	inbounds.deliverNodeResetsNow(resetNodes)
 	needRestart := false
 	if len(restore) > 0 {
 		var enableErr error

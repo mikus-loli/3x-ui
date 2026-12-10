@@ -53,7 +53,6 @@ import { InboundList } from './list';
 import { LazyMount } from '@/components/utility';
 const InboundFormModal = lazy(() => import('./form/InboundFormModal'));
 const CloneInboundModal = lazy(() => import('./CloneInboundModal'));
-const MoveInboundModal = lazy(() => import('./MoveInboundModal'));
 const InboundInfoModal = lazy(() => import('./info/PagedInboundInfoModal'));
 const AttachClientsModal = lazy(() => import('./clients/AttachClientsModal'));
 const AttachExistingClientsModal = lazy(() => import('./clients/AttachExistingClientsModal'));
@@ -61,7 +60,6 @@ const DetachClientsModal = lazy(() => import('./clients/DetachClientsModal'));
 const AddClientsToGroupModal = lazy(() => import('./clients/AddClientsToGroupModal'));
 
 type RowAction =
-  | 'move'
   | 'edit'
   | 'showInfo'
   | 'export'
@@ -130,7 +128,6 @@ export default function InboundsPage({ summaryMode = false }: { summaryMode?: bo
     fetchError: nodesError,
     refetch: refetchNodes,
   } = useNodesQuery();
-  const [moveTarget, setMoveTarget] = useState<DBInbound | null>(null);
   const {
     hosts,
     fetched: hostsFetched,
@@ -668,8 +665,7 @@ export default function InboundsPage({ summaryMode = false }: { summaryMode?: bo
       const needsHosts = key === 'export' || key === 'showInfo';
       const needsNodes =
         (needsHosts && dbInbound.nodeId != null) ||
-        (key === 'clone' && NODE_ELIGIBLE_PROTOCOLS[dbInbound.protocol]) ||
-        key === 'move';
+        (key === 'clone' && NODE_ELIGIBLE_PROTOCOLS[dbInbound.protocol]);
       if ((needsHosts || key === 'subs') && !defaultsReady) {
         messageApi.warning(defaultsError || t('loading'));
         return;
@@ -754,9 +750,6 @@ export default function InboundsPage({ summaryMode = false }: { summaryMode?: bo
           break;
         case 'clone':
           confirmClone(target);
-          break;
-        case 'move':
-          setMoveTarget(target);
           break;
         default:
           messageApi.info(`Action "${key}" — coming in a later 5f subphase`);
@@ -1013,16 +1006,6 @@ export default function InboundsPage({ summaryMode = false }: { summaryMode?: bo
           />
         </LazyMount>
 
-        {moveTarget && (
-          <LazyMount when>
-            <MoveInboundModal
-              record={moveTarget}
-              nodes={nodesList}
-              onMoved={refresh}
-              onClose={() => setMoveTarget(null)}
-            />
-          </LazyMount>
-        )}
         <LazyMount when={textOpen}>
           <TextModal
             open={textOpen}

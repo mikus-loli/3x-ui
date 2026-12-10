@@ -3,11 +3,8 @@ package service
 import (
 	"encoding/json"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
@@ -136,77 +133,5 @@ func TestBulkCreateDoesNotReissueDeletedSubscriptionID(t *testing.T) {
 	var owners int64
 	if err := database.GetDB().Model(&model.ClientRecord{}).Where("sub_id = ?", deleted).Count(&owners).Error; err != nil || owners != 0 {
 		t.Fatalf("deleted subscription still has an owner: %d, %v", owners, err)
-	}
-}
-
-func TestBulkCreatePrefixedBatchDoesNotWaitForUnrelatedNode(t *testing.T) {
-	setupClientNodeOrderDB(t)
-	useTestRuntimeManager(t)
-	peer := &groupedCreatePeer{tags: map[string]int{}, settings: map[int]string{}}
-	entered, release := make(chan struct{}, 1), make(chan struct{})
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPost {
-			select {
-			case entered <- struct{}{}:
-			default:
-			}
-			select {
-			case <-release:
-				_, _ = w.Write([]byte(`{"success":true}`))
-			case <-r.Context().Done():
-			}
-			return
-		}
-		peer.serve(w, r)
-	}))
-	defer server.Close()
-	slow := realNodeInbound(t, &fakeNodeHTTP{srv: server, tags: peer.tags}, 27606, nil)
-	local := mkInbound(t, 27607, model.VLESS, `{"clients":[]}`)
-	bulk := func(email, prefix string, inbound int) error {
-		result, _, err := (&ClientService{}).BulkCreate(&InboundService{}, []ClientCreatePayload{{
-			Client: model.Client{Email: email, Enable: true}, InboundIds: []int{inbound}, SubIDPrefix: prefix,
-		}})
-		if err == nil && result.Created != 1 {
-			err = fmt.Errorf("created %d clients", result.Created)
-		}
-		return err
-	}
-	slowDone := make(chan struct{})
-	var localDone chan struct{}
-	var slowErr error
-	go func() {
-		defer close(slowDone)
-		slowErr = bulk("slow@example.test", "slow", slow.Id)
-	}()
-	defer func() {
-		close(release)
-		<-slowDone
-		if localDone != nil {
-			<-localDone
-		}
-		if slowErr != nil {
-			t.Error(slowErr)
-		}
-	}()
-	select {
-	case <-entered:
-	case <-slowDone:
-		t.Fatalf("bulk create finished before the remote apply: %v", slowErr)
-	case <-time.After(5 * time.Second):
-		t.Fatal("bulk create did not reach the remote apply")
-	}
-	localDone = make(chan struct{})
-	var localErr error
-	go func() {
-		defer close(localDone)
-		localErr = bulk("local@example.test", "local", local.Id)
-	}()
-	select {
-	case <-localDone:
-		if localErr != nil {
-			t.Fatal(localErr)
-		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("the local prefixed batch waited for the unrelated remote apply")
 	}
 }

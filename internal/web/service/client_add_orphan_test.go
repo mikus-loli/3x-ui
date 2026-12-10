@@ -2,13 +2,8 @@ package service
 
 import (
 	"fmt"
-	"net"
-	"net/http"
-	"net/http/httptest"
 	"slices"
-	"strconv"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -17,7 +12,6 @@ import (
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
-	"github.com/mhsanaei/3x-ui/v3/internal/web/runtime"
 )
 
 type addOrphanReads struct {
@@ -156,74 +150,6 @@ func testAddInboundClientOrphanProbePreservesConcurrentRecreation(t *testing.T) 
 	})
 	if got, want := settingsClientEmails(t, target.Id), []string{recreated.Email, newClient.Email}; !slices.Equal(got, want) {
 		t.Fatalf("settings after recreation committed first = %v, want %v", got, want)
-	}
-}
-
-func TestNodeAddInboundClientReconcilesOrphanRemoval(t *testing.T) {
-	setupBulkDB(t)
-	stale := orphanTestClient("stale@node-orphan")
-	added := orphanTestClient("added@node-orphan")
-	added.Enable = true
-	var adds, updates atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/panel/api/clients/add":
-			adds.Add(1)
-		case "/panel/api/inbounds/update/7":
-			settings := r.FormValue("settings")
-			if !strings.Contains(settings, added.Email) || strings.Contains(settings, stale.Email) {
-				t.Errorf("node update settings = %s, want only the added client", settings)
-			}
-			updates.Add(1)
-		default:
-			t.Errorf("unexpected node call: %s", r.URL.Path)
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"success":true}`))
-	}))
-	t.Cleanup(srv.Close)
-	host, portString, err := net.SplitHostPort(srv.Listener.Addr().String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	port, err := strconv.Atoi(portString)
-	if err != nil {
-		t.Fatal(err)
-	}
-	db := database.GetDB()
-	node := &model.Node{
-		Name: "orphan-node", Scheme: "http", Address: host, Port: port, BasePath: "/",
-		ApiToken: "test", Enable: true, Status: "online", AllowPrivateAddress: true,
-	}
-	if err := db.Create(node).Error; err != nil {
-		t.Fatal(err)
-	}
-	ib := &model.Inbound{
-		Tag: "orphan-inbound", NodeID: &node.Id, Port: 44003, Protocol: model.VLESS,
-		Settings: clientsSettings(t, []model.Client{stale}),
-	}
-	if err := db.Create(ib).Error; err != nil {
-		t.Fatal(err)
-	}
-	remote := runtime.NewRemote(node, nil)
-	useTestRuntimeManager(t).SetRuntimeOverride(node.Id, remote)
-	remote.AdoptInboundAlias(ib, runtime.RemoteInboundOption{Id: 7, Tag: ib.Tag})
-	svc := &InboundService{}
-	if _, err := (&ClientService{}).AddInboundClient(svc, addOrphanTestPayload(t, ib.Id, added)); err != nil {
-		t.Fatal(err)
-	}
-	saved, err := svc.GetInbound(ib.Id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pushed, err := remote.ReconcileInbound(t.Context(), saved, true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !pushed || adds.Load() != 1 || updates.Load() != 1 {
-		t.Fatalf("got %d client adds and %d inbound updates (pushed=%t), want one of each", adds.Load(), updates.Load(), pushed)
 	}
 }
 

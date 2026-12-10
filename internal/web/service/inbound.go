@@ -18,7 +18,6 @@ import (
 
 	"github.com/mhsanaei/3x-ui/v3/internal/amneziawg"
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
-	"github.com/mhsanaei/3x-ui/v3/internal/database/inboundmove"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 	"github.com/mhsanaei/3x-ui/v3/internal/mtproto"
@@ -36,7 +35,6 @@ import (
 )
 
 type InboundService struct {
-	snapshotMerges  map[int]*nodeMergeCache
 	clientService   ClientService
 	fallbackService FallbackService
 	// FromNodeSync marks a master push: the row was validated where the operator
@@ -434,17 +432,6 @@ type InboundOption struct {
 	Listen            string `json:"listen,omitempty"`
 	ShareAddr         string `json:"shareAddr,omitempty"`
 	ShareAddrStrategy string `json:"shareAddrStrategy,omitempty"`
-}
-
-// GetInboundCatalog selects the fields needed for remote inbound lookup and reconciliation.
-func (s *InboundService) GetInboundCatalog(userID int) ([]runtime.RemoteInboundOption, error) {
-	catalog := make([]runtime.RemoteInboundOption, 0)
-	err := database.GetDB().Model(&model.Inbound{}).
-		Select("id", "tag", "remark", "listen", "protocol", "port").
-		Where("user_id = ?", userID).
-		Order("id ASC").
-		Find(&catalog).Error
-	return catalog, err
 }
 
 func (s *InboundService) GetInboundOptions(userId int) ([]InboundOption, error) {
@@ -863,6 +850,9 @@ func validateFinalMaskRealityCombo(streamSettings string) error {
 }
 
 var xmcProfileUsernamePattern = regexp.MustCompile(`^[A-Za-z0-9_]{3,16}$`)
+
+// ErrInboundHostChanged aborts a stale write after the inbound was re-hosted.
+var ErrInboundHostChanged = errors.New("inbound host changed during write")
 
 // xmcMaskProfilesComplete reports whether an xmc finalmask carries the signed
 // Minecraft session profiles xray-core has required since v26.7.28 (#6487).
@@ -1716,11 +1706,8 @@ func (s *InboundService) delInbound(id int) (bool, func(), error) {
 			Where("id = ?", id).Find(&stored).Error; err != nil {
 			return err
 		}
-		if err := inboundmove.CheckInboundFence(tx.Statement.Context, tx, id); err != nil {
-			return err
-		}
 		if loadErr == nil && stored.Id != 0 && (differentInboundHosts(ib.NodeID, stored.NodeID) || ib.Tag != stored.Tag) {
-			return inboundmove.ErrIdentityMismatch
+			return ErrInboundHostChanged
 		}
 		if err := s.deleteInboundRow(tx, id); err != nil {
 			return err
@@ -1967,12 +1954,9 @@ func (s *InboundService) SetInboundEnable(id int, enable bool) (bool, error) {
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Take(&stored, id).Error; err != nil {
 			return err
 		}
-		if err := inboundmove.CheckInboundFence(tx.Statement.Context, tx, id); err != nil {
-			return err
-		}
 		if differentInboundHosts(inbound.NodeID, stored.NodeID) || inbound.Tag != stored.Tag ||
 			(enable && stored.StreamSettings != stream) {
-			return inboundmove.ErrIdentityMismatch
+			return ErrInboundHostChanged
 		}
 		inbound = &stored
 		if inbound.Enable == enable {
@@ -2179,11 +2163,8 @@ func (s *InboundService) UpdateInbound(inbound *model.Inbound) (*model.Inbound, 
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(stored, inbound.Id).Error; err != nil {
 			return err
 		}
-		if err := inboundmove.CheckInboundFence(tx.Statement.Context, tx, stored.Id); err != nil {
-			return err
-		}
 		if differentInboundHosts(oldInbound.NodeID, stored.NodeID) {
-			return inboundmove.ErrIdentityMismatch
+			return ErrInboundHostChanged
 		}
 		if !s.FromNodeSync && stored.Enable != oldInbound.Enable {
 			return common.NewError("Inbound enable state changed during the edit. Reload the inbound and try again.")

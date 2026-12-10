@@ -25,7 +25,7 @@ non-default setting is valid, but must name the setting.
 
 - Panel: port 2053, base path `/`, plain HTTP until the admin sets a
   certificate. The first user gets a random username and password, printed
-  once at first start. 2FA, LDAP login, node mTLS and the MCP endpoint are off.
+  once at first start. 2FA, LDAP login and the MCP endpoint are off.
 - Subscription server: on, port 2096, each of the raw, JSON and Clash paths a
   random 16-character segment. JSON and Clash output, and their User-Agent
   auto-detection on the raw route, are off.
@@ -98,46 +98,41 @@ and legacy Clash variants, and the HTML subscription page (`internal/sub/`).
 
 ### 3. Restricted API tokens
 
-Scopes are `monitor`, `node-sync`, `node-admin` and `admin`
-(`model.ApiScope*`). The first three are held to explicit route allowlists in
-`controller/api.go` (`monitorScopeAllow`, `nodeSyncScopeAllow`,
-`nodeAdminScopeAllow`), matched on the Gin route pattern and method.
+Scopes are `monitor` and `admin` (`model.ApiScope*`). `monitor` is held to an
+explicit route allowlist in `controller/api.go` (`monitorScopeAllow`), matched
+on the Gin route pattern and method.
 
-- Any route outside its allowlist reachable by such a token is a
+- Any route outside the allowlist reachable by a `monitor` token is a
   vulnerability, including through `POST /panel/api/mcp` (off by default),
   whose tools re-enter the router with the caller's own headers
   (`internal/web/mcp/`). The `call_api` tool must not reach a route the same
   credentials could not call directly.
-- A verified mTLS client certificate authenticates as `node-sync`; only a
-  valid `node-admin` bearer raises it. A certificate must never yield `admin`.
 - `monitor` must expose no secrets: no credentials, subscription ids, keys,
   tokens or client addresses.
-- `node-sync` may push inbounds and clients, but `validatePushedInbound`
-  (`service/inbound_push_guard.go`) must refuse every field that reaches the
-  receiving host's files, sockets or services. A way past that guard, such as
-  reading a file or binding a host-internal address, is a vulnerability.
+- Agent nodes authenticate with a per-node secret, never a panel API token.
+  Enrollment takes a single-use token (24 h TTL, SHA-256 stored, cleared on
+  first use) and mints a 32-byte secret stored hashed; the sync bearer must
+  never yield panel authority, another node's data, or a route outside
+  `/agent-api/sync`.
 
-### 4. Master and node panels
+### 4. Agent nodes
 
-A master drives child nodes over HTTPS (`internal/web/runtime/`; TLS modes
-`verify`, `skip`, `pin`, `mtls`) with a bearer token or client certificate
-per node.
+The panel never connects to a node: `x-ui-agent` pulls its rendered config and
+pushes samples over `POST /agent-api/sync` (`internal/web/runtime/agent.go`,
+`service/agent.go`).
 
-- A malicious or compromised node must not gain control of its master or of
-  other nodes. Everything it returns is untrusted on the master: inbound
-  lists, traffic snapshots, online clients, client IPs, certificate paths,
-  `descendants`, error messages. Decoding and caps are in
-  `runtime/remote_decode.go` and `runtime/node_snapshot_decode.go`; merging
-  is in `service/inbound_node.go`.
-- A node must not make the master send its bearer token or client
-  certificate to another host (`NoCrossHostRedirect`), nor claim another
-  node's GUID to rewrite traffic, online state or clients it does not host.
-- Misreporting traffic or online state for the clients a node itself serves
-  is inherent to the design and not a finding.
-- In the other direction, a master holds only `node-sync` or `node-admin`
-  authority on a node; see section 3.
-- Node bearer tokens are encrypted at rest when `XUI_NODE_TOKEN_KEY` or
-  `XUI_NODE_TOKEN_KEY_FILE` is set.
+- Everything an agent reports is untrusted: traffic samples, online client
+  lists, client IPs, Xray state strings, version fields and error messages.
+  Samples must be capped and validated (`agentSampleMaxItems`, `applySample`,
+  `service/inbound_node.go`) and must never let a node write another node's
+  counters or another panel's rows.
+- A node must not claim another node's GUID or report traffic for inbounds
+  that were not rendered into its own config, and a revoked or rotated agent
+  secret must stop sync immediately.
+- An agent trusts its panel by design — it runs the rendered config — so a
+  compromised panel controlling its own agents is inherent and out of scope
+  beyond host privilege separation. The panel holding an agent secret at rest
+  must store only its hash and never log or return it.
 
 ### 5. Proxy clients and raw proxy traffic
 
@@ -167,7 +162,7 @@ per node.
 - Discord (`service/discord/`): commands are honoured only in the configured
   channel from ids in `discordAdminIds`; an empty list admits nobody.
 - Values the panel did not write (client emails, remarks, login usernames,
-  node messages) must not break out of Markdown or HTML in bot messages.
+  agent-reported errors) must not break out of Markdown or HTML in bot messages.
 
 ### 7. Third-party content the panel fetches or an admin pastes
 
@@ -200,8 +195,8 @@ or the admin's browser as something other than data.
   (`internal/database/dialect.go`).
 - Path traversal in certificate, geo file, template, backup or log handling.
 - Secrets in logs, subscription output, restricted-token responses, bot
-  messages or node sync payloads: password hashes, the session secret, API
-  and node tokens, 2FA seeds, private keys, bot tokens.
+  messages or agent sync payloads: password hashes, the session secret, API
+  tokens and agent secrets, 2FA seeds, private keys, bot tokens.
 - Races that double-apply or skip an authorization or quota decision.
 
 ## How to exercise it
@@ -216,16 +211,15 @@ or the admin's browser as something other than data.
   `internal/database/dbtest` (`dbtest.InitDB(t, path)`); `internal/sub`'s
   `initSubDB(t)` is the template for subscription tests; `httptest` is used
   for HTTP. `XRAY_E2E_BINARY` is set, so the Xray gRPC end-to-end tests run.
-- Route and scope contracts: `internal/web/routes_contract_test.go`,
-  `internal/web/node_contract_test.go` and
+- Route and scope contracts: `internal/web/routes_contract_test.go` and
   `internal/web/controller/api_auth_test.go` show how to drive the real
   router with a token.
-- Master + node end to end:
-  `go build -o /tmp/x-ui . && XUI_NODE_E2E_BINARY=/tmp/x-ui go test -count=1 -v ./internal/nodee2e/`.
+- Agent protocol end to end: `go test -count=1 ./internal/web/service/ -run 'TestAgent'`
+  drives enrollment, sync, sample application and command delivery; the agent
+  side is covered by `./internal/agent/`.
 - Fuzz targets (`go test -run '^$' -fuzz=<name> -fuzztime=60s <pkg>`):
-  `FuzzParseLink` in `./internal/util/link/`, `FuzzDecodeCertPin` in
-  `./internal/web/runtime/`, `FuzzParseServerList` in `./internal/pia/`,
-  `FuzzCountCappedList` in `./internal/util/json_util/`.
+  `FuzzParseLink` in `./internal/util/link/`, `FuzzParseServerList` in
+  `./internal/pia/`, `FuzzCountCappedList` in `./internal/util/json_util/`.
 - Frontend: `cd /src/frontend && npx vitest run --project unit --project components`.
   The Storybook browser project needs Chromium and is not provisioned.
 - Live panel:
@@ -234,7 +228,7 @@ or the admin's browser as something other than data.
   same environment, `x-ui setting -show true` prints the port and base path,
   `x-ui setting -username U -password P` sets credentials, and
   `x-ui setting -getApiToken -tokenName t -tokenScope monitor` (or
-  `node-sync`, `admin`) mints a token. Subscription paths are in the
+  `admin`) mints a token. Subscription paths are in the
   `settings` table of `/tmp/xui/x-ui.db`.
 - Session requests with an unsafe method need the token from
   `GET {base}/csrf-token` in `X-CSRF-Token`; bearer requests do not.
@@ -251,13 +245,13 @@ or the admin's browser as something other than data.
 
 - **Critical:** unauthenticated remote code execution; authentication bypass
   to admin; a restricted token, subscription user, proxy client, bot user or
-  node obtaining admin control or code execution; reading the database,
+  agent node obtaining admin control or code execution; reading the database,
   admin credentials or the session secret without authentication.
 - **High:** disclosure of another client's subscription config or proxy
-  credentials without knowing its subId; scope escape of a `monitor`,
-  `node-sync` or `node-admin` token, or a bypass of the push guard; XSS that
-  a non-admin can plant and that executes in the admin's session; a
-  malicious node compromising its master or another node; SQL injection or
+  credentials without knowing its subId; scope escape of a `monitor` token,
+  or an agent secret reaching another node's data or panel authority; XSS
+  that a non-admin can plant and that executes in the admin's session; a
+  malicious agent reporting for another node; SQL injection or
   SSRF into loopback reachable by a non-admin; peer isolation bypass in
   AmneziaWG or TUIC; a proxy client reaching a loopback control surface.
 - **Medium:** crash or resource exhaustion of the panel process triggered
@@ -297,7 +291,7 @@ separately even when they share a route.
 - Vulnerabilities inside Xray-core, mtg-multi, amneziawg-go, gVisor or other
   dependencies, unless 3x-ui makes them reachable in a way upstream does
   not; report the 3x-ui path.
-- The `skip` node TLS mode accepting any certificate, a panel left on plain
+- An agent running the config its own panel renders, a panel left on plain
   HTTP, and LDAP `InsecureSkipVerify`: explicit, documented opt-outs.
 - The secrecy of the base path or subscription path. They are obscurity,
   not authentication; subId and the login are the boundaries.

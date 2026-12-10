@@ -67,6 +67,7 @@ RUN chmod +x \
   /usr/bin/x-ui
 
 ENV XUI_IN_DOCKER="true"
+ENV XUI_MASTER_ONLY="true"
 ENV XUI_MAIN_FOLDER="/app"
 ENV XUI_ENABLE_FAIL2BAN="true"
 ENV XUI_DB_TYPE=""

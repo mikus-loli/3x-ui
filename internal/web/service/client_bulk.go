@@ -215,7 +215,7 @@ func (s *ClientService) bulkAttachRecords(inboundSvc *InboundService, records []
 	}
 
 	attachResults, attachPanics := fanoutClientInboundResults(attachIds, addFanoutLimit(attachAnyTunnel), func(i int) inboundApplyOutcome {
-		nr, err := s.addInboundClient(inboundSvc, &model.Inbound{Id: attachIds[i], Settings: attachPayloads[i]}, false, nil, bindings)
+		nr, err := s.addInboundClient(inboundSvc, &model.Inbound{Id: attachIds[i], Settings: attachPayloads[i]}, false, bindings)
 		return inboundApplyOutcome{needRestart: nr, err: err}
 	})
 	for i, out := range attachResults {
@@ -3208,7 +3208,6 @@ func (s *ClientService) bulkSetEnableInboundClients(inboundSvc *InboundService, 
 					return false
 				}
 			}
-			advancePushedInbound(rt, prevSettings, string(newSettings), oldInbound)
 			return true
 		})
 	} else {

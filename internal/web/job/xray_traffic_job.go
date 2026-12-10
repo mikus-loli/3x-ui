@@ -1,15 +1,10 @@
 package job
 
 import (
-	"context"
-	"errors"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
-
-	"github.com/mhsanaei/3x-ui/v3/internal/database"
-	"github.com/mhsanaei/3x-ui/v3/internal/database/inboundmove"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/common"
@@ -35,7 +30,6 @@ type xrayTrafficSample struct {
 	core     *xray.Process
 	traffics []*xray.Traffic
 	clients  []*xray.ClientTraffic
-	source   *inboundmove.ParticipantRequest
 }
 
 // clientStatsSnapshotMaxClients caps how many client_traffics rows the job
@@ -83,78 +77,29 @@ func NewXrayTrafficJob() *XrayTrafficJob {
 }
 
 func (j *XrayTrafficJob) pollTraffic(collect func() ([]*xray.Traffic, []*xray.ClientTraffic, error)) (sample *xrayTrafficSample, needRestart, clientsDisabled bool) {
-	sample, needRestart, clientsDisabled, err := j.persistTrafficSample(collect, nil)
+	sample, needRestart, clientsDisabled, err := j.persistTrafficSample(collect)
 	if err != nil && j.pending != nil {
 		logger.Warning("Xray traffic commit not confirmed, retaining sample for retry:", err)
 	}
 	return sample, needRestart, clientsDisabled
 }
 
-func (j *XrayTrafficJob) persistTrafficSample(collect func() ([]*xray.Traffic, []*xray.ClientTraffic, error), source *inboundmove.ParticipantRequest) (sample *xrayTrafficSample, needRestart, clientsDisabled bool, err error) {
+func (j *XrayTrafficJob) persistTrafficSample(collect func() ([]*xray.Traffic, []*xray.ClientTraffic, error)) (sample *xrayTrafficSample, needRestart, clientsDisabled bool, err error) {
 	if j.pending == nil {
 		core := service.XrayProcess()
 		traffics, clients, err := collect()
 		if err != nil {
 			return nil, false, false, err
 		}
-		j.pending = &xrayTrafficSample{id: uuid.NewString(), core: core, traffics: traffics, clients: clients, source: source}
+		j.pending = &xrayTrafficSample{id: uuid.NewString(), core: core, traffics: traffics, clients: clients}
 	}
 	sample = j.pending
-	if sample.source == nil {
-		needRestart, clientsDisabled, err = j.inboundService.AddXrayTrafficBatch(sample.id, sample.traffics, sample.clients)
-	} else {
-		needRestart, clientsDisabled, err = j.inboundService.AddXrayMoveSourceBatch(sample.id, sample.traffics, sample.clients, *sample.source)
-	}
+	needRestart, clientsDisabled, err = j.inboundService.AddXrayTrafficBatch(sample.id, sample.traffics, sample.clients)
 	if err != nil {
 		return nil, false, false, err
 	}
 	j.pending = nil
 	return sample, needRestart, clientsDisabled, nil
-}
-
-// FlushDrainedTCPInbound commits outstanding traffic before collecting a verified final sample.
-// It must run on the same job instance that regularly polls the source core.
-func (j *XrayTrafficJob) FlushDrainedTCPInbound(ctx context.Context, source inboundmove.ParticipantRequest, expected *xray.Process, tag string, port int, checkWorkers func(context.Context) error) (string, error) {
-	if source.Role != inboundmove.Source {
-		return "", inboundmove.ErrInvalidPlan
-	}
-	if !j.runMu.TryLock() {
-		return "", errors.New("the Xray traffic collector is busy")
-	}
-	defer j.runMu.Unlock()
-
-	collect := func() ([]*xray.Traffic, []*xray.ClientTraffic, error) {
-		return j.xrayService.GetDrainedXrayTraffic(ctx, expected, tag, port, checkWorkers)
-	}
-	if err := ctx.Err(); err != nil {
-		return "", err
-	}
-	receipt, err := inboundmove.ReadParticipant(ctx, database.GetDB(), source)
-	if err != nil {
-		return "", err
-	}
-	if receipt.SourceBatchID != "" {
-		return receipt.SourceBatchID, nil
-	}
-	if receipt.ActiveResource == nil {
-		return "", inboundmove.ErrInvalidPhase
-	}
-	if j.pending != nil {
-		pending, restart, disabled, err := j.persistTrafficSample(collect, nil)
-		if err != nil {
-			return "", err
-		}
-		j.applyTrafficMaintenance(restart, disabled)
-		if pending.source != nil && *pending.source == source {
-			return pending.id, nil
-		}
-	}
-	sample, restart, disabled, err := j.persistTrafficSample(collect, &source)
-	if err != nil {
-		return "", err
-	}
-	j.applyTrafficMaintenance(restart, disabled)
-	return sample.id, nil
 }
 
 func (j *XrayTrafficJob) applyTrafficMaintenance(needRestart, clientsDisabled bool) {

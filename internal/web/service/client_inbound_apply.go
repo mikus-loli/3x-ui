@@ -225,20 +225,6 @@ func sameClientConfigExceptUpdatedAt(a, b map[string]any) bool {
 	return aerr == nil && berr == nil && string(an) == string(bn)
 }
 
-// advancePushedInbound advances the node's reconcile-skip fingerprint to what the
-// per-client pushes delivered, not the saved settings a traffic tick may have extended.
-func advancePushedInbound(rt runtime.Runtime, prevSettings, pushedSettings string, ib *model.Inbound) {
-	rem, ok := rt.(*runtime.Remote)
-	if !ok {
-		return
-	}
-	prev := *ib
-	prev.Settings = prevSettings
-	pushed := *ib
-	pushed.Settings = pushedSettings
-	rem.AdvancePushedInbound(&prev, &pushed)
-}
-
 // delInboundClients removes several clients from a single inbound in one pass:
 // one settings rewrite, one runtime sweep, one Save and one link delta for the
 // whole batch, instead of repeating the full per-client cycle. It mirrors the
@@ -326,7 +312,6 @@ func (s *ClientService) delInboundClients(inboundSvc *InboundService, inboundId 
 
 	prevSettings := oldInbound.Settings
 	oldInbound.Settings = newSettingsStr
-	newSettings := []byte(newSettingsStr)
 
 	var sharedSet map[string]bool
 	if !keepTraffic {
@@ -422,7 +407,6 @@ func (s *ClientService) delInboundClients(inboundSvc *InboundService, inboundId 
 						return false
 					}
 				}
-				advancePushedInbound(rt, prevSettings, string(newSettings), oldInbound)
 				return true
 			})
 		} else {
@@ -520,10 +504,10 @@ func (s *ClientService) checkEmailsExistForClients(inboundSvc *InboundService, c
 }
 
 func (s *ClientService) AddInboundClient(inboundSvc *InboundService, data *model.Inbound) (restartNeeded bool, saveErr error) {
-	return s.addInboundClient(inboundSvc, data, false, nil, nil)
+	return s.addInboundClient(inboundSvc, data, false, nil)
 }
 
-func (s *ClientService) addInboundClient(inboundSvc *InboundService, data *model.Inbound, gateFlow bool, queued *queuedClientCreate, bindings *clientAttachBindings) (restartNeeded bool, saveErr error) {
+func (s *ClientService) addInboundClient(inboundSvc *InboundService, data *model.Inbound, gateFlow bool, bindings *clientAttachBindings) (restartNeeded bool, saveErr error) {
 	if bindings == nil {
 		defer InvalidateSubData()
 	}
@@ -818,29 +802,6 @@ func (s *ClientService) addInboundClient(inboundSvc *InboundService, data *model
 			}
 		}
 	} else if push && len(clients) <= nodeBulkPushThreshold {
-		if remote, ok := rt.(*runtime.Remote); ok && queued != nil && len(clients) == 1 {
-			if mutation.turn == nil || !clients[0].Enable {
-				s.recordClientNodeDeferred(oldInbound.NodeID)
-			} else {
-				mutation.unlock()
-				client := clients[0]
-				// Create already selected the effective addresses for this inbound.
-				client.AllowedIPsByInbound = nil
-				raw, err := json.Marshal(client)
-				if err != nil {
-					s.recordClientNodePush(*oldInbound.NodeID, true, runtime.ClientApplyResult{}, err)
-					return needRestart, nil
-				}
-				previous := *oldInbound
-				previous.Settings = prevSettings
-				pushed := *oldInbound
-				// The add RPC omits unrelated settings merged by the write transaction.
-				pushed.Settings = string(newSettings)
-				queued.prepare(mutation.turn, remote, &previous, &pushed, string(raw), prunedOrphans)
-				mutation.turn = nil
-			}
-			return needRestart, nil
-		}
 		mutation.push(s, rt, oldInbound, func(ctx context.Context, batch *nodeClientBatch) bool {
 			for _, client := range clients {
 				// Older nodes coerce enable=true. Reconcile the rest of this batch.
@@ -850,10 +811,6 @@ func (s *ClientService) addInboundClient(inboundSvc *InboundService, data *model
 				if !batch.acknowledge(rt.AddClient(ctx, oldInbound, client)) {
 					return false
 				}
-			}
-			// AddClient only pushed the new clients. Reconcile any orphan removals.
-			if !prunedOrphans {
-				advancePushedInbound(rt, prevSettings, string(newSettings), oldInbound)
 			}
 			return !prunedOrphans
 		})
@@ -1342,11 +1299,7 @@ func (s *ClientService) updateInboundClient(inboundSvc *InboundService, data *mo
 			}
 		} else if push {
 			mutation.push(s, rt, oldInbound, func(ctx context.Context, batch *nodeClientBatch) bool {
-				if !batch.acknowledge(rt.UpdateUser(ctx, oldInbound, oldEmail, clients[0])) {
-					return false
-				}
-				advancePushedInbound(rt, prevSettings, string(newSettings), oldInbound)
-				return true
+				return batch.acknowledge(rt.UpdateUser(ctx, oldInbound, oldEmail, clients[0]))
 			})
 		} else {
 			s.recordClientNodeDeferred(oldInbound.NodeID)
@@ -1451,7 +1404,6 @@ func (s *ClientService) delInboundClientByEmail(ctx context.Context, inboundSvc 
 
 	prevSettings := oldInbound.Settings
 	oldInbound.Settings = newSettingsStr
-	newSettings := []byte(newSettingsStr)
 
 	emailShared, err := inboundSvc.emailUsedByOtherInbounds(db, email, inboundId)
 	if err != nil {
@@ -1486,7 +1438,6 @@ func (s *ClientService) delInboundClientByEmail(ctx context.Context, inboundSvc 
 
 	// Persist the deletion atomically, serialized against the traffic poll to
 	// avoid the cross-transaction lock-order deadlock (runSerializedTx).
-	var pending []model.NodePendingClientDelete
 	work := nodeClientDelta
 	if fullDelete {
 		work = nodeFullClientDelete
@@ -1516,10 +1467,6 @@ func (s *ClientService) delInboundClientByEmail(ctx context.Context, inboundSvc 
 			return e
 		}
 		if err := s.ApplyInboundClientDelta(tx, inboundId, nil, []string{email}); err != nil {
-			return err
-		}
-		if fullDelete {
-			pending, err = queueNodeClientDeletes(tx, oldInbound.NodeID, []string{email})
 			return err
 		}
 		return nil
@@ -1568,21 +1515,9 @@ func (s *ClientService) delInboundClientByEmail(ctx context.Context, inboundSvc 
 			if push {
 				mutation.push(s, rt, oldInbound, func(ctx context.Context, batch *nodeClientBatch) bool {
 					if fullDelete {
-						complete := len(pending) > 0
-						for _, row := range pending {
-							result, attempted, err := applyNodeClientDelete(ctx, rt, row)
-							if !batch.acknowledge(result, err) {
-								return false
-							}
-							complete = complete && attempted
-						}
-						return complete
+						return batch.acknowledge(rt.DeleteClient(ctx, email))
 					}
-					if !batch.acknowledge(rt.DeleteUser(ctx, oldInbound, email)) {
-						return false
-					}
-					advancePushedInbound(rt, prevSettings, string(newSettings), oldInbound)
-					return true
+					return batch.acknowledge(rt.DeleteUser(ctx, oldInbound, email))
 				})
 			} else {
 				s.recordClientNodeDeferred(oldInbound.NodeID)

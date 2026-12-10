@@ -47,11 +47,13 @@ Two key ideas that explain most of the complexity:
 1. **The DB → Xray config pipeline.** Inbounds/clients live in the DB. On every change the
    backend regenerates the Xray config and applies it — preferring a _hot diff_ (live gRPC
    API mutation) over a full process restart. See §5.1.
-2. **The Runtime abstraction (multi-node).** A panel can manage remote "nodes" (other 3x-ui
-   instances). Every state-changing inbound/client operation is dispatched through a
-   `runtime.Runtime` interface that is either **`Local`** (this box's Xray gRPC API) or
-   **`Remote`** (HTTPS call to a child node, with `verify`/`skip`/`pin`/`mtls` TLS modes).
-   This is the single most important abstraction in the project. See §5.2.
+2. **The Runtime abstraction (agent nodes).** A panel can manage additional servers through
+   `x-ui-agent`: the node runs no panel — the agent pulls the Xray configuration rendered for
+   its inbounds over outbound HTTPS, supervises Xray, and pushes traffic and telemetry back.
+   Every state-changing inbound/client operation is dispatched through a `runtime.Runtime`
+   interface that is either **`Local`** (this box's Xray gRPC API) or **`Agent`** (marks the
+   node's configuration dirty and queues commands for its next sync). This is the single most
+   important abstraction in the project. See §5.2.
 
 ---
 
@@ -97,9 +99,10 @@ Browser (React, fetch)
         → Controller (internal/web/controller/*.go)   // HTTP concerns only: bind, validate, respond
           → Service (internal/web/service/*.go)        // business logic + transactions
             → GORM → DB (internal/database)            // persistence
-            → runtime.Runtime dispatch                 // apply to Xray (Local) or node (Remote)
-              → Local:  internal/xray (gRPC API or config regen + restart)
-              → Remote: internal/web/runtime/remote.go → HTTPS → child node's API
+            → runtime.Runtime dispatch                 // apply to local Xray or an agent node
+              → Local: internal/xray (gRPC API or config regen + restart)
+              → Agent: internal/web/runtime/agent.go → dirty revision + queued command;
+                       the agent pulls the rendered config on its next sync (no call into the node)
 ```
 
 The controller layer is thin. **Business logic lives in services.** When something is wrong
@@ -119,7 +122,7 @@ End user → GET {subPath}/{subId}   (separate server, internal/sub)
 
 Scheduled in `internal/web/web.go` → `startTask()`. Each job is a struct in
 `internal/web/job/`. Examples: poll Xray traffic every 5s, check client IP limits every 10s,
-node heartbeat every 5s, periodic traffic resets (hourly/daily/weekly/monthly). See §5.4.
+agent liveness sweep every 5s, periodic traffic resets (hourly/daily/weekly/monthly). See §5.4.
 
 ---
 
@@ -166,7 +169,8 @@ node heartbeat every 5s, periodic traffic resets (hourly/daily/weekly/monthly). 
 │   │   │   ├── inbound.go      #   /panel/api/inbounds
 │   │   │   ├── client.go       #   /panel/api/clients (CRUD + bulk + ips + onlines)
 │   │   │   ├── group.go        #   client-group endpoints
-│   │   │   ├── node.go         #   /panel/api/nodes   (multi-node management)
+│   │   │   ├── node.go         #   /panel/api/nodes   (agent node management)
+│   │   │   ├── agent.go        #   /agent-api/enroll + /agent-api/sync (agent protocol)
 │   │   │   ├── host.go         #   /panel/api/hosts   (per-inbound subscription host overrides)
 │   │   │   ├── server.go       #   /panel/api/server  (status, xray version, certs, logs, DB import/export)
 │   │   │   ├── setting.go      #   /panel/api/setting (settings + API tokens)
@@ -177,26 +181,26 @@ node heartbeat every 5s, periodic traffic resets (hourly/daily/weekly/monthly). 
 │   │   │   └── websocket.go    #   WS upgrade endpoint
 │   │   ├── service/            # ⭐⭐ Business logic. This is where most real work happens.
 │   │   │   ├── inbound.go              # Inbound CRUD core (~1.4k lines)
-│   │   │   ├── inbound_node.go         # ⭐ Node sync for inbounds: reconcile, traffic merge (~1.1k lines)
+│   │   │   ├── inbound_node.go         # ⭐ Agent sync for inbounds: reconcile, traffic merge (~1.1k lines)
 │   │   │   ├── inbound_traffic.go      # Per-client traffic accounting (~1.1k lines)
 │   │   │   ├── inbound_clients.go      # Client-within-inbound operations
 │   │   │   ├── inbound_sublink.go      # Inbound-level subscription link helpers
 │   │   │   ├── inbound_migration.go    # Inbound schema/format migrations
 │   │   │   ├── client_crud.go          # Client create/read/update/delete
 │   │   │   ├── client_bulk.go          # Bulk client ops (~1.6k lines)
-│   │   │   ├── client_inbound_apply.go # ⭐ Apply client changes to runtime (Local/Remote) (~1.2k lines)
+│   │   │   ├── client_inbound_apply.go # ⭐ Apply client changes to runtime (Local/Agent) (~1.2k lines)
 │   │   │   ├── client_groups.go        # Client grouping
 │   │   │   ├── client_link.go          # Per-client share-link generation
 │   │   │   ├── client_external_link.go # External links attached to clients
 │   │   │   ├── client_wireguard.go     # WireGuard client specifics
 │   │   │   ├── client_paging.go        # Server-side pagination/sort/filter for client lists
-│   │   │   ├── node.go                 # ⭐ NodeService: CRUD, probe, heartbeat, dirty-tracking (~1.1k lines)
-│   │   │   ├── node_mtls.go            # Node mTLS certificate management (master side)
-│   │   │   ├── node_tree.go            # Node hierarchy / descendants
+│   │   │   ├── node.go                 # ⭐ NodeService: CRUD, enrollment state, revisions, dirty-tracking
+│   │   │   ├── agent.go                # ⭐ Agent enrollment + sync: credential hashing,
+│   │   │   │                           #   per-node config render, sample apply, command queue
+│   │   │   ├── agent_credentials.go    # Agent node secrets (SHA-256 hashed, rotate/revoke)
 │   │   │   ├── host.go                 # Host rows (subscription output overrides)
 │   │   │   ├── server.go               # ServerService: status, certs, xray install, DB ops (~2.2k lines)
 │   │   │   ├── setting.go              # SettingService: all panel settings + defaults (~1.3k lines)
-│   │   │   ├── setting_mtls.go         # mTLS settings (node hardening)
 │   │   │   ├── traffic_writer.go       # Batched persistence of traffic deltas to the DB
 │   │   │   ├── xray.go                 # ⭐ XrayService: config gen + restart/hot-apply (~1.2k lines)
 │   │   │   ├── xray_setting.go         # Raw Xray config persistence
@@ -218,12 +222,11 @@ node heartbeat every 5s, periodic traffic resets (hourly/daily/weekly/monthly). 
 │   │   │   │   └── websocket.go        #   WS hub / push service
 │   │   │   ├── discord/                # Discord bot client, Gateway v10, and subscriber
 │   │   │   └── tgbot/                  # Telegram bot command handlers
-│   │   ├── runtime/            # ⭐⭐ The Local/Remote node abstraction (see §5.2)
+│   │   ├── runtime/            # ⭐⭐ The Local/Agent node abstraction (see §5.2)
 │   │   │   ├── runtime.go      #   the Runtime interface (the contract)
 │   │   │   ├── local.go        #   Local impl → this box's Xray gRPC API
-│   │   │   ├── remote.go       #   Remote impl → HTTPS calls to a child node
-│   │   │   ├── tls_client.go   #   per-node HTTP client: verify / skip / pin / mtls
-│   │   │   └── manager.go      #   RuntimeFor(nodeID) → picks Local or Remote
+│   │   │   ├── agent.go        #   Agent impl → mark config dirty, queue restart commands
+│   │   │   └── manager.go      #   RuntimeFor(nodeID) → picks Local or Agent
 │   │   ├── job/               # Cron job structs (one file per job — see §5.4)
 │   │   ├── middleware/        # Gin middleware: security.go (headers/HSTS), bodylimit.go,
 │   │   │                      #   domainValidator.go, validate.go (CSRF), config_envelope.go
@@ -249,6 +252,9 @@ node heartbeat every 5s, periodic traffic resets (hourly/daily/weekly/monthly). 
 │   │   ├── remark_vars.go     #   remark variable expansion
 │   │   └── links.go           #   link helpers
 │   │
+│   ├── agent/                # The node-side agent (cmd/xui-agent): enrollment, config pull,
+│   │                         #   Xray child supervision, telemetry push
+│   ├── agentproto/           # Wire types shared by panel and agent (sync request/response)
 │   ├── mtproto/              # Embedded MTProto (Telegram) proxy: manager.go + per-OS
 │   │                         #   process supervision + orphan cleanup
 │   ├── logger/              # App logger (op/go-logging + lumberjack rotation)
@@ -269,7 +275,7 @@ node heartbeat every 5s, periodic traffic resets (hourly/daily/weekly/monthly). 
 │       ├── pages/            # ⭐ Route screens. Mirrors the panel's feature areas:
 │       │   ├── inbounds/     #   inbound list + the big inbound form (protocols/security/transport)
 │       │   ├── clients/      #   client management screens
-│       │   ├── nodes/        #   multi-node UI
+│       │   ├── nodes/        #   agent node UI
 │       │   ├── hosts/        #   subscription host-override UI
 │       │   ├── xray/         #   raw Xray config UI (routing, dns, outbounds, balancers, overrides)
 │       │   ├── index/        #   dashboard/home
@@ -326,115 +332,81 @@ remain the source for Xray and subscriptions. Missing shared-client traffic is f
 email, including rows owned by an inbound outside the requested list; enrichment preserves
 the stored traffic, lifecycle and last-online fields.
 
-### 5.2 Runtime abstraction — Local vs Remote (multi-node) ⭐ most important
+### 5.2 Runtime abstraction — Local vs Agent (agent nodes) ⭐ most important
 
-A "node" (`model.Node`) is another 3x-ui instance this panel controls. Every state-changing
-inbound/client operation goes through the `runtime.Runtime` interface so the _same service
-code_ works whether the target is the local Xray or a remote node.
+A **node** (`model.Node`) is a server this panel manages through `x-ui-agent`. The node runs
+no panel: the agent holds an outbound HTTPS channel to the panel, pulls the Xray configuration
+rendered for its inbounds, supervises the local `xray` child process, and pushes traffic and
+telemetry every 5 s. Every state-changing inbound/client operation goes through the
+`runtime.Runtime` interface so the _same service code_ works whether the target is this box's
+Xray or an agent node.
 
 - **Interface:** `internal/web/runtime/runtime.go` — `Name`, `AddInbound`, `DelInbound`,
   `UpdateInbound`, `AddUser`, `RemoveUser`, `UpdateUser`, `DeleteUser`, `AddClient`,
   `RestartXray`, `ResetClientTraffic`, `ResetInboundTraffic`, `ResetAllTraffics`.
 - **`Local`** (`local.go`): calls this box's Xray gRPC API directly.
-- **`Remote`** (`remote.go`): serializes the operation and sends it over HTTPS to the child
-  node's API.
-- **TLS modes** (`tls_client.go`, per-node `TlsVerifyMode`):
-  `verify` (system CAs, default) / `skip` (no validation) / `pin` (leaf cert SHA-256 must
-  match `PinnedCertSha256`) / `mtls` (master presents a client certificate; node cert checked
-  against system roots; API token optional). Master-side cert management:
-  `service/node_mtls.go` + `service/setting_mtls.go`.
+- **`Agent`** (`agent.go`): persists intent instead of calling the node — `MarkAgentConfigDirty`
+  bumps `ConfigDirty`/`ConfigDirtyAt` so the next sync re-renders; `RestartXray` inserts an
+  `agent_command` row (`kind = restart_xray`) that the agent acknowledges on a later sync.
 - **Dispatch:** `manager.go` → `Manager.RuntimeFor(nodeID *int)`; `nil` nodeID → `Local`,
-  otherwise a cached/lazy-loaded `Remote`. `InvalidateNode(id)` drops a cached remote client.
+  otherwise the node's `Agent` runtime.
 
-Bearer tokens use the narrowest scope that matches the caller's duties:
+The wire protocol is `internal/agentproto/` (shared types), implemented panel-side by
+`internal/web/controller/agent.go` + `internal/web/service/agent.go` and node-side by
+`internal/agent/` (`cmd/xui-agent`):
 
-| Scope        | Access                                                                 |
-| ------------ | ---------------------------------------------------------------------- |
-| `monitor`    | Read-only status, version, and metric endpoints.                       |
-| `node-sync`  | Node configuration, inbound/client synchronization, traffic, and Xray. |
-| `node-admin` | All `node-sync` access plus `POST /panel/api/server/updatePanel`.      |
-| `admin`      | Every panel API endpoint; intended for fully trusted automation.       |
+- `POST /agent-api/enroll` — one-time token minted by "Create agent node" (valid 24 h) → the
+  response carries the node's `config.json` (panel URL + agent secret). Only a SHA-256 hash
+  of the secret is stored; the plaintext appears once.
+- `POST /agent-api/sync` — Bearer secret. `Revision` is the SHA-256 of the rendered config; the
+  response carries `Config` only when the agent's `AppliedRevision` differs, plus pending
+  `Commands`. The request carries Xray state/version, CPU/memory, network counters, online
+  emails and a monotonic `Sample` of traffic deltas. Samples are applied at most once
+  (`req.Sample.Id > AgentSampleSeq`, then `applySample` → `AddAgentTraffic`,
+  `PublishAgentOnline`), so retries are idempotent; `ConfigDirty` is cleared once the agent
+  reports the current revision.
 
-`node-admin` remains a node synchronization identity when inbound rules are applied. This
-preserves the node-specific validation path while keeping software-update authority separate
-from ordinary `node-sync` credentials. On an mTLS connection, only a valid `node-admin` bearer
-elevates the request; other bearer scopes retain the historical mTLS `node-sync` behavior.
-Existing tokens retain their stored scope, and legacy tokens without one continue to migrate to
-`admin`.
-
-**Node identity & attribution (the hard part).** Inbounds carry a `NodeID` _and_ an
-`OriginNodeGuid`. Because inbounds can be pushed across hops, the panel attributes traffic and
-online clients back to the originating panel using **stable GUIDs** rather than local IDs.
-Relevant logic: `service/inbound_node.go` (`ReconcileNode`, `SetRemoteTraffic`, GUID merge,
-`synthNodeGuid`, `panelGuid`) and `service/node.go` (`effectiveNodeGuid`, heartbeat, dirty
-tracking). Node "dirty" flags drive an **anti-entropy reconciliation** so an offline node's
-inbound edits converge once it reconnects.
+**Node identity & attribution.** Inbounds carry a `NodeID`; the panel renders only that node's
+inbounds (sidecar protocols — MTProto/TUIC/AmneziaWG — are rejected on nodes). Agent-reported
+traffic and online state are attributed by node GUID (`model.Node.Guid`). Node "dirty" flags
+plus revisions drive convergence: an edit made while the agent is offline is applied when it
+returns. `service/node.go` owns CRUD/revisions, `service/agent_online.go` owns presence,
+`service/agent_credentials.go` owns secrets.
 
 **Where to look for node bugs:**
 
-- Operation not reaching a node → `runtime/remote.go` + `runtime/manager.go`.
-- Wrong traffic/online attribution across hops → `service/inbound_node.go` (GUID merge paths).
-- Node shown offline / stale status → `job/node_heartbeat_job.go` + `service/node.go` (`Probe`, `UpdateHeartbeat`).
-- Edits to an offline node not applying on reconnect → dirty/reconcile logic in `service/inbound_node.go` + `service/node.go` (`MarkNodeDirty`/`ClearNodeDirty`/`NodeSyncState`).
-- TLS/mTLS handshake failures → `runtime/tls_client.go`, `service/node_mtls.go`, `service/node.go` (`FetchCertFingerprint`).
+- Agent cannot enroll / 401 on sync → `service/agent.go` (`Enroll`, `Sync`), `service/agent_credentials.go`, agent logs.
+- Node online but config not applied → `ConfigDirty`/`AgentRevision` in `service/node.go`, render path in `service/agent.go`, agent `state.json`.
+- Node marked offline → `job/node_heartbeat_job.go` (45 s agent timeout), `service/agent_online.go`.
+- Traffic double-counted or lost → sample-ID handling in `service/agent.go` (`applySample`, `AckedSampleId`).
+- Restart command not running → `agent_command` rows + `service/agent.go` (`QueueRestart`, `ackCommands`).
 
 ### 5.3 Traffic accounting
 
 Per-client and per-inbound up/down counters originate from Xray's stats API and are persisted
-to the DB. The Xray traffic job polls the core; node traffic is pulled from child nodes and
-merged with GUID-based baselines to avoid double counting after resets.
+to the DB. The Xray traffic job polls this box's core; an agent node measures the same counters
+itself and pushes a `Sample` of deltas in every sync, which the panel merges into the same
+`client_traffics` and inbound totals.
 
 **Key files:** `service/inbound_traffic.go`, `service/traffic_writer.go`,
-`job/xray_traffic_job.go`, `job/node_traffic_sync_job.go`, `service/inbound_node.go`
-(`SetRemoteTraffic` / `upsertNodeBaseline`), models `xray.ClientTraffic`,
-`model.NodeClientTraffic`, `model.ClientGlobalTraffic` (cross-master totals).
-A client reset is queued per hosting node in `model.NodePendingReset` (`service/node_reset_queue.go`)
-and replayed by the node sync until the node accepts it.
+`job/xray_traffic_job.go`, `service/agent.go` (`applySample`), `internal/agent/sampler.go`,
+`service/inbound_node.go` (`AddAgentTraffic`), models `xray.ClientTraffic`,
+`model.NodeClientTraffic`, `model.ClientGlobalTraffic`.
 
-Client mutations reserve node dispatch turns when their local transactions commit. The writer and
-inbound mutex are released before dispatch waits. Conflicting inbounds are ordered, independent
-inbounds can use any of four live slots on a node, and full deletion and reconciliation use an
-exclusive node turn. Each live push waits up to four seconds for its turn and then receives up to
-four seconds for the whole RPC batch. A saturated delta is left dirty for reconciliation. Full
-deletions are stored in the transactional node outbox and retried until the direct peer confirms
-deletion or absence. HTTP requests can also include validation, writer waits and multiple waves of
-inbound work. A direct acknowledgment can report downstream work pending alongside these results.
+Agent sampling is delta-based and crash-safe: the sampler keeps per-tag/per-email totals
+(persisted in the agent's `state.json`) and reports only the change, so a core restart or an
+agent restart cannot double-bill. A sample is written to `PendingSample` with
+`Id = LastSampleId + 1` _before_ it is sent and only cleared after the panel acknowledges it,
+so a lost response neither loses nor re-bills traffic; the panel applies only increasing IDs.
+Zero deltas are skipped; a sample is capped at 20 000 inbound and 80 000 client entries.
+Resetting a client's traffic on the panel resets the counter inside the node's rendered
+configuration, which the agent applies on its next sync.
 
-Node traffic polls run independently within the shared worker limit. The publisher sums the latest
-valid speed sample from every eligible node. Display samples expire after two five-second windows
-and leave the cumulative counter baseline available for the next poll.
+Node traffic maintenance (`job/node_traffic_sync_job.go`) no longer polls anything: it retains
+the online/snapshot caches derived from agent pushes, runs the shared depletion check (and
+applies a pending depletion restart), and publishes local online state when no fresh Xray
+sample exists.
 Periodic resets: `job/periodic_traffic_reset_job.go` (keyed off `Inbound.TrafficReset`).
-
-Cross-panel totals are stored per master GUID and hosted email, separately from local
-`client_traffics`. Directional counter changes, including lower values and resets, persist
-on the next push. Identical totals refresh only when the persisted timestamp is at least
-one hour old; pushes still send the same batches. Display and quota reads retain the
-inclusive 24-hour persisted-row freshness window. Full-list snapshots remain local-only,
-while slim/detail reads and downstream forwarding retain their global overlays.
-
-The heartbeat coarsens liveness, not counter propagation: an idle master can expire up to
-one hour earlier relative to its final unchanged push. Active hourly refresh leaves roughly
-23 hours of missed-push margin. No cache, external service or configurable interval is added.
-
-#### Remote client depletion cutoffs
-
-When the effective depletion-restart setting is enabled, the master records remote
-cutoffs in the same transaction that disables depleted clients. The normal
-configuration path delivers the credential change. A capable receiver validates
-its panel GUID and the current Xray configuration before acknowledging that
-inactive clients can no longer use their established sessions. A lost response
-remains retryable. A metadata edit does not retire a pending cutoff for the same
-disabled client.
-
-Legacy receivers use a whole-core restart after the configuration is reconciled.
-The master records the attempt before
-dispatch, reschedules failures known to precede request delivery and HTTP 401 or
-403 rejections, and retains an unresolved record if it cannot confirm the result. It does not replay
-an ambiguous restart. Upgrade the same receiver so the master can verify cutoff
-via the GUID-bound API. On a legacy receiver, verify disabled credentials and use
-an explicit operator restart if cutoff is urgent. That manual restart does not
-acknowledge the master's record. A token rotation requires GUID-bound recovery
-when the original legacy token binding can no longer be verified.
 
 ### 5.4 Background jobs (cron)
 
@@ -445,8 +417,8 @@ All registered in `web.go` → `startTask()`. Each is a struct with a `Run()` me
 | `@every 1s`         | `check_xray_running_job`                                                                         | Restart Xray if it died (2 consecutive down checks)                                   |
 | `@every 30s`        | (inline func in `startTask`)                                                                     | Debounced Xray restart — consumes the "need restart" flag (§5.1)                      |
 | `@every 5s`         | `xray_traffic_job`                                                                               | Pull traffic stats from Xray (5s start delay)                                         |
-| `@every 5s`         | `node_heartbeat_job`                                                                             | Probe child nodes (online/offline)                                                    |
-| `@every 5s`         | `node_traffic_sync_job`                                                                          | Pull + merge node traffic; push reconciliation                                        |
+| `@every 5s`         | `node_heartbeat_job`                                                                             | Expire agent nodes that stopped reporting (45s timeout; agents push, never probed)    |
+| `@every 5s`         | `node_traffic_sync_job`                                                                          | Maintain agent-derived online/snapshot caches + depletion checks (no polling)         |
 | `@every 10s`        | `check_client_ip_job`                                                                            | Record client IPs (30-min window) and enforce per-client IP limits                    |
 | `@every 10s`        | `mtproto_job`                                                                                    | Reconcile `mtg` sidecars against enabled MTProto inbounds                             |
 | `@every 10s`        | `amneziawg_job`                                                                                  | Reconcile embedded AmneziaWG interfaces against enabled local inbounds                |
@@ -522,72 +494,71 @@ Xray restart.
 GORM models in `internal/database/model/` (main file `model.go` + siblings); all registered
 for AutoMigrate in `internal/database/db.go`.
 
-| Model                           | Table role                                | Notable fields                                                                                                                                                     |
-| ------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `User`                          | Admin login                               | bcrypt password, `LoginEpoch` (invalidates sessions)                                                                                                               |
-| `Inbound`                       | An Xray inbound                           | `Tag` (unique), `Port`, `Protocol`, `Settings`/`StreamSettings`/`Sniffing` (JSON), `Enable`, `TrafficReset`, `NodeID`, **`OriginNodeGuid`**, `ClientStats` (assoc) |
-| `Client`                        | In-memory client view                     | UUID/email/flow/limits (parsed from inbound JSON; not persisted)                                                                                                   |
-| `ClientRecord`                  | Persisted client (`clients`)              | `Email` (unique), `SubID`, `UUID`, `TotalGB`, `ExpiryTime`, `LimitIP`, `Group`, `Reset`                                                                            |
-| `ClientGroup` / `ClientInbound` | Grouping + client↔inbound join            | many-to-many wiring, `FlowOverride`                                                                                                                                |
-| `ClientExternalLink`            | Extra links attached to a client          | `Kind`, `Value`, `Remark`, `SortIndex`                                                                                                                             |
-| `Host`                          | Subscription host overrides (per inbound) | `Address`, `Port`, `Sni`, `Path`, `Security`, `Fingerprint`, `SortOrder`, visibility/exclusion flags                                                               |
-| `Node`                          | A managed child panel                     | `Guid`, `Address`, `Status`, `TlsVerifyMode`, `PinnedCertSha256`, `ConfigDirty`, version/heartbeat/metric fields                                                   |
-| `NodeClientTraffic`             | Per-node client traffic baseline          | cross-node merge (anti-double-count)                                                                                                                               |
-| `NodePendingReset`              | Client resets a node has not confirmed    | `NodeId`, `Email`, `QueuedAt`; replayed by the node sync, freezes that client's node verdict until delivered                                                       |
-| `NodeClientIp`                  | Per-node client IP attribution            | `NodeGuid`, `Email`, `Ips`                                                                                                                                         |
-| `ClientGlobalTraffic`           | Cross-master usage totals                 | `MasterGuid`, `Email`, `Up`, `Down`                                                                                                                                |
-| `xray.ClientTraffic`            | Per-client counters (`client_traffics`)   | `Email`, `Up`, `Down`, `Total`, `ExpiryTime`, `LastOnline`                                                                                                         |
-| `InboundClientIps`              | IP set per client email                   | drives IP-limit enforcement                                                                                                                                        |
-| `OutboundTraffics`              | Outbound counters                         | per outbound tag                                                                                                                                                   |
-| `OutboundSubscription`          | External provider subs                    | Warp/Nord style                                                                                                                                                    |
-| `Setting`                       | Key/value panel settings                  | everything configurable                                                                                                                                            |
-| `ApiToken`                      | REST API tokens                           | SHA-256 hash (plaintext shown once)                                                                                                                                |
-| `InboundFallback`               | Fallback routing on a shared port         | SNI/ALPN/path → dest                                                                                                                                               |
-| `HistoryOfSeeders`              | Seeder bookkeeping                        | prevents re-running one-off migrations                                                                                                                             |
+| Model                           | Table role                                | Notable fields                                                                                                                                                                                    |
+| ------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `User`                          | Admin login                               | bcrypt password, `LoginEpoch` (invalidates sessions)                                                                                                                                              |
+| `Inbound`                       | An Xray inbound                           | `Tag` (unique), `Port`, `Protocol`, `Settings`/`StreamSettings`/`Sniffing` (JSON), `Enable`, `TrafficReset`, `NodeID`, `ClientStats` (assoc)                                                      |
+| `Client`                        | In-memory client view                     | UUID/email/flow/limits (parsed from inbound JSON; not persisted)                                                                                                                                  |
+| `ClientRecord`                  | Persisted client (`clients`)              | `Email` (unique), `SubID`, `UUID`, `TotalGB`, `ExpiryTime`, `LimitIP`, `Group`, `Reset`                                                                                                           |
+| `ClientGroup` / `ClientInbound` | Grouping + client↔inbound join            | many-to-many wiring, `FlowOverride`                                                                                                                                                               |
+| `ClientExternalLink`            | Extra links attached to a client          | `Kind`, `Value`, `Remark`, `SortIndex`                                                                                                                                                            |
+| `Host`                          | Subscription host overrides (per inbound) | `Address`, `Port`, `Sni`, `Path`, `Security`, `Fingerprint`, `SortOrder`, visibility/exclusion flags                                                                                              |
+| `Node`                          | An agent node managed by this panel       | `Guid`, `Kind`, `Status`, enrollment hashes (`AgentSecretHash`/`AgentEnrollHash`, enroll hash cleared on first use), `AgentRevision`, `AgentSampleSeq`, `ConfigDirty`, heartbeat/telemetry fields |
+| `NodeClientTraffic`             | Per-node client traffic baseline          | merged with agent samples (anti-double-count)                                                                                                                                                     |
+| `NodeClientIp`                  | Per-node client IP attribution            | `NodeGuid`, `Email`, `Ips`                                                                                                                                                                        |
+| `ClientGlobalTraffic`           | Cross-node usage totals                   | `MasterGuid`, `Email`, `Up`, `Down`                                                                                                                                                               |
+| `xray.ClientTraffic`            | Per-client counters (`client_traffics`)   | `Email`, `Up`, `Down`, `Total`, `ExpiryTime`, `LastOnline`                                                                                                                                        |
+| `InboundClientIps`              | IP set per client email                   | drives IP-limit enforcement                                                                                                                                                                       |
+| `OutboundTraffics`              | Outbound counters                         | per outbound tag                                                                                                                                                                                  |
+| `OutboundSubscription`          | External provider subs                    | Warp/Nord style                                                                                                                                                                                   |
+| `Setting`                       | Key/value panel settings                  | everything configurable                                                                                                                                                                           |
+| `ApiToken`                      | REST API tokens                           | SHA-256 hash (plaintext shown once)                                                                                                                                                               |
+| `InboundFallback`               | Fallback routing on a shared port         | SNI/ALPN/path → dest                                                                                                                                                                              |
+| `HistoryOfSeeders`              | Seeder bookkeeping                        | prevents re-running one-off migrations                                                                                                                                                            |
 
 ---
 
 ## 7. Symptom → File index (start here when debugging)
 
-| Symptom / task                                                                    | Primary file(s)                                                              | Then check                                                                                          |
-| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Add/modify an **API endpoint**                                                    | `controller/<resource>.go` (route registration at top of each file)          | corresponding `service/*.go`, `frontend/src/pages/api-docs/endpoints.ts`                            |
-| **Inbound** create/update/delete behavior                                         | `service/inbound.go`, `service/inbound_clients.go`                           | `runtime/*`, `service/xray.go`                                                                      |
-| **Client** CRUD / limits / expiry                                                 | `service/client_crud.go`, `service/client_inbound_apply.go`                  | model `ClientRecord`, `service/inbound_traffic.go`                                                  |
-| **Bulk** client operations slow/wrong                                             | `service/client_bulk.go`                                                     | `service/client_paging.go`                                                                          |
-| Xray **won't apply** a config change                                              | `service/xray.go` (`RestartXray`, `tryHotApply`)                             | `xray/hot_diff.go`, `xray/process.go`                                                               |
-| Xray **restarts when it shouldn't** (kills connections)                           | `xray/hot_diff.go` (diff not classified as hot)                              | `service/xray.go`                                                                                   |
-| **Traffic** counts wrong / reset behavior                                         | `service/inbound_traffic.go`, `job/xray_traffic_job.go`                      | `service/traffic_writer.go`, `job/periodic_traffic_reset_job.go`                                    |
-| **Node** operation not propagating                                                | `runtime/remote.go`, `runtime/manager.go`                                    | `service/inbound_node.go`                                                                           |
-| **Multi-hop / cross-node attribution** (traffic or online clients on wrong panel) | `service/inbound_node.go` (GUID merge, `synthNodeGuid`, `effectiveNodeGuid`) | `service/node.go`, model `OriginNodeGuid`/`Node.Guid`                                               |
-| Node stuck **offline / stale**                                                    | `job/node_heartbeat_job.go`, `service/node.go` (`Probe`, `UpdateHeartbeat`)  | `runtime/tls_client.go` (TLS verify)                                                                |
-| Node **TLS / mTLS** auth failures                                                 | `runtime/tls_client.go`, `service/node_mtls.go`, `service/setting_mtls.go`   | `service/node.go` (`FetchCertFingerprint`)                                                          |
-| Offline node edits **not reconciling** on reconnect                               | `service/inbound_node.go` (`ReconcileNode`, dirty flags)                     | `service/node.go` (`MarkNodeDirty`/`NodeSyncState`)                                                 |
-| **Share link / QR** malformed (per protocol)                                      | `service/client_link.go`, `util/link/outbound.go`                            | `frontend/src/lib/xray/`, `frontend/src/schemas/protocols/`                                         |
-| **Subscription** output wrong (raw/JSON/Clash)                                    | `internal/sub/service.go`                                                    | `sub/json_service.go`, `sub/clash_service.go`, sub golden tests                                     |
-| Subscription **host overrides** not applied                                       | `service/host.go`, `sub/host_sub.go`                                         | model `Host`, `frontend/src/pages/hosts/`                                                           |
-| **External subscription** import/aggregation                                      | `sub/external_subscription.go`, `sub/external_config.go`                     | `sub/clash_external.go`                                                                             |
-| **Settings** not saving / defaults                                                | `service/setting.go`, `controller/setting.go`                                | model `Setting`                                                                                     |
-| **Login / 2FA / sessions / CSRF**                                                 | `controller/index.go`, `service/panel/user.go`, `middleware/`                | `session/`                                                                                          |
-| **API tokens**                                                                    | `service/panel/api_token.go`, `controller/setting.go`                        | model `ApiToken`                                                                                    |
-| **Port conflict** on inbound add                                                  | `service/port_conflict.go`                                                   | `controller/inbound.go`                                                                             |
-| **Fallbacks** (shared 443, SNI routing)                                           | `service/fallback.go`, `controller/inbound.go`                               | model `InboundFallback`                                                                             |
-| **Geo category browser** empty / won't open                                       | `xray/geodata/` (`Store`, `reader.go`), `service/geodata.go`                 | `controller/xray_setting.go` (`/panel/api/xray/geodata/*`), asset dir = `config.GetBinFolderPath()` |
-| **`geosite:`/`geoip:` token** reported unknown in a routing rule                  | `xray/geodata/token.go`, `service/geodata.go` (`Validate`)                   | `frontend/src/lib/xray/geoTokens.ts`, `frontend/src/components/geodata/`                            |
-| **Telegram bot** commands                                                         | `service/tgbot/`                                                             | `job/stats_notify_job.go`                                                                           |
-| **Discord bot** commands & reports                                                | `service/discord/`                                                           | `job/discord_notify_job.go`                                                                         |
-| **Email notifications**                                                           | `service/email/`                                                             | `internal/eventbus/` (consumers)                                                                    |
-| **CPU / memory alerts** not firing                                                | `job/check_cpu_usage.go`, `job/check_memory_usage.go`                        | `internal/eventbus/`, notifier settings in `service/setting.go`                                     |
-| Xray auto-restart on **dead tunnel**                                              | `internal/tunnelmonitor/`                                                    | `XUI_TUNNEL_HEALTH_*` in `internal/config/`                                                         |
-| **WARP / Nord / PIA** outbound integration                                        | `service/integration/warp.go` / `nord.go` / `pia.go`                         | `internal/pia/`, `frontend/src/pages/xray/overrides/`                                               |
-| **MTProto** proxy issues                                                          | `internal/mtproto/manager.go`, `mtproto/process*.go`                         | `job/mtproto_job.go`                                                                                |
-| **DB migration** / new column                                                     | `internal/database/db.go` (AutoMigrate list), `migrate_data.go`              | `model/model.go`                                                                                    |
-| **Cron schedule** changes                                                         | `web.go` → `startTask()`                                                     | the specific `job/*.go`                                                                             |
-| **CORS / security headers / HTTPS**                                               | `middleware/`, `web.go` (`initRouter`, TLS setup)                            | `config/` (env)                                                                                     |
-| **Env vars / paths / DB type**                                                    | `internal/config/config.go`                                                  | `.env.example`                                                                                      |
-| **Frontend route / screen**                                                       | `frontend/src/pages/<area>/`, `frontend/src/routes.tsx`                      | `frontend/src/api/queries/`                                                                         |
-| **Frontend ↔ backend type mismatch**                                              | regenerate: `cd frontend && npm run gen` (`tools/openapigen`)                | `frontend/src/generated/`                                                                           |
-| **System status / CPU / metrics**                                                 | `service/server.go`, `service/xray_metrics.go`, `service/metric_history.go`  | `controller/server.go`, gopsutil                                                                    |
+| Symptom / task                                                     | Primary file(s)                                                             | Then check                                                                                          |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Add/modify an **API endpoint**                                     | `controller/<resource>.go` (route registration at top of each file)         | corresponding `service/*.go`, `frontend/src/pages/api-docs/endpoints.ts`                            |
+| **Inbound** create/update/delete behavior                          | `service/inbound.go`, `service/inbound_clients.go`                          | `runtime/*`, `service/xray.go`                                                                      |
+| **Client** CRUD / limits / expiry                                  | `service/client_crud.go`, `service/client_inbound_apply.go`                 | model `ClientRecord`, `service/inbound_traffic.go`                                                  |
+| **Bulk** client operations slow/wrong                              | `service/client_bulk.go`                                                    | `service/client_paging.go`                                                                          |
+| Xray **won't apply** a config change                               | `service/xray.go` (`RestartXray`, `tryHotApply`)                            | `xray/hot_diff.go`, `xray/process.go`                                                               |
+| Xray **restarts when it shouldn't** (kills connections)            | `xray/hot_diff.go` (diff not classified as hot)                             | `service/xray.go`                                                                                   |
+| **Traffic** counts wrong / reset behavior                          | `service/inbound_traffic.go`, `job/xray_traffic_job.go`                     | `service/traffic_writer.go`, `job/periodic_traffic_reset_job.go`                                    |
+| **Agent** node not applying configuration                          | `service/agent.go` (`Sync`, config render)                                  | `runtime/agent.go` (`MarkAgentConfigDirty`), `ConfigDirty`/`AgentRevision` in `service/node.go`     |
+| **Agent-reported** traffic / online clients lost or double-counted | `service/agent.go` (`applySample`, `AgentSampleSeq`)                        | `service/inbound_node.go` (`AddAgentTraffic`), `internal/agent/sampler.go`                          |
+| Agent stuck **offline / stale**                                    | `job/node_heartbeat_job.go` (45s timeout), `service/agent_online.go`        | agent logs on the node (`x-ui-agent`)                                                               |
+| Agent **enrollment fails / 401 on sync**                           | `service/agent.go` (`Enroll`, `Sync`)                                       | `service/agent_credentials.go`, enroll token TTL (24h)                                              |
+| Offline edits **not reconciling** on reconnect                     | `service/node.go` (dirty flags) + `service/agent.go` (revision)             | `runtime/agent.go`, `internal/agent/state.go`                                                       |
+| **Share link / QR** malformed (per protocol)                       | `service/client_link.go`, `util/link/outbound.go`                           | `frontend/src/lib/xray/`, `frontend/src/schemas/protocols/`                                         |
+| **Subscription** output wrong (raw/JSON/Clash)                     | `internal/sub/service.go`                                                   | `sub/json_service.go`, `sub/clash_service.go`, sub golden tests                                     |
+| Subscription **host overrides** not applied                        | `service/host.go`, `sub/host_sub.go`                                        | model `Host`, `frontend/src/pages/hosts/`                                                           |
+| **External subscription** import/aggregation                       | `sub/external_subscription.go`, `sub/external_config.go`                    | `sub/clash_external.go`                                                                             |
+| **Settings** not saving / defaults                                 | `service/setting.go`, `controller/setting.go`                               | model `Setting`                                                                                     |
+| **Login / 2FA / sessions / CSRF**                                  | `controller/index.go`, `service/panel/user.go`, `middleware/`               | `session/`                                                                                          |
+| **API tokens**                                                     | `service/panel/api_token.go`, `controller/setting.go`                       | model `ApiToken`                                                                                    |
+| **Port conflict** on inbound add                                   | `service/port_conflict.go`                                                  | `controller/inbound.go`                                                                             |
+| **Fallbacks** (shared 443, SNI routing)                            | `service/fallback.go`, `controller/inbound.go`                              | model `InboundFallback`                                                                             |
+| **Geo category browser** empty / won't open                        | `xray/geodata/` (`Store`, `reader.go`), `service/geodata.go`                | `controller/xray_setting.go` (`/panel/api/xray/geodata/*`), asset dir = `config.GetBinFolderPath()` |
+| **`geosite:`/`geoip:` token** reported unknown in a routing rule   | `xray/geodata/token.go`, `service/geodata.go` (`Validate`)                  | `frontend/src/lib/xray/geoTokens.ts`, `frontend/src/components/geodata/`                            |
+| **Telegram bot** commands                                          | `service/tgbot/`                                                            | `job/stats_notify_job.go`                                                                           |
+| **Discord bot** commands & reports                                 | `service/discord/`                                                          | `job/discord_notify_job.go`                                                                         |
+| **Email notifications**                                            | `service/email/`                                                            | `internal/eventbus/` (consumers)                                                                    |
+| **CPU / memory alerts** not firing                                 | `job/check_cpu_usage.go`, `job/check_memory_usage.go`                       | `internal/eventbus/`, notifier settings in `service/setting.go`                                     |
+| Xray auto-restart on **dead tunnel**                               | `internal/tunnelmonitor/`                                                   | `XUI_TUNNEL_HEALTH_*` in `internal/config/`                                                         |
+| **WARP / Nord / PIA** outbound integration                         | `service/integration/warp.go` / `nord.go` / `pia.go`                        | `internal/pia/`, `frontend/src/pages/xray/overrides/`                                               |
+| **MTProto** proxy issues                                           | `internal/mtproto/manager.go`, `mtproto/process*.go`                        | `job/mtproto_job.go`                                                                                |
+| **DB migration** / new column                                      | `internal/database/db.go` (AutoMigrate list), `migrate_data.go`             | `model/model.go`                                                                                    |
+| **Cron schedule** changes                                          | `web.go` → `startTask()`                                                    | the specific `job/*.go`                                                                             |
+| **CORS / security headers / HTTPS**                                | `middleware/`, `web.go` (`initRouter`, TLS setup)                           | `config/` (env)                                                                                     |
+| **Env vars / paths / DB type**                                     | `internal/config/config.go`                                                 | `.env.example`                                                                                      |
+| **Frontend route / screen**                                        | `frontend/src/pages/<area>/`, `frontend/src/routes.tsx`                     | `frontend/src/api/queries/`                                                                         |
+| **Frontend ↔ backend type mismatch**                               | regenerate: `cd frontend && npm run gen` (`tools/openapigen`)               | `frontend/src/generated/`                                                                           |
+| **System status / CPU / metrics**                                  | `service/server.go`, `service/xray_metrics.go`, `service/metric_history.go` | `controller/server.go`, gopsutil                                                                    |
 
 ---
 
@@ -599,9 +570,9 @@ for AutoMigrate in `internal/database/db.go`.
    about applying changes live in `service/`. If you're tempted to query GORM from a
    controller, move it to a service.
 3. **Never touch Xray's running state from a controller or job directly.** Go through
-   `XrayService` / the `runtime.Runtime` interface so local vs node dispatch stays correct.
+   `XrayService` / the `runtime.Runtime` interface so local vs agent-node dispatch stays correct.
 4. **Any state-changing inbound/client op must dispatch through `runtime.Runtime`**, not
-   straight to `xray/api.go` — otherwise node deployments silently break.
+   straight to `xray/api.go` — otherwise deployments with agent nodes silently break.
 5. **`internal/util/*` is leaf-only** (no imports of `service`/`controller`/`database`). Keep
    helpers pure.
 6. **Don't hand-edit generated files:** `frontend/src/generated/*` and `internal/web/dist/*`.
@@ -612,24 +583,6 @@ for AutoMigrate in `internal/database/db.go`.
    fetches goes in `internal/sub`. Don't blur them.
 9. **Cross-cutting notifications go through `internal/eventbus/`** — publish an event instead
    of importing the Telegram/Discord/email services into producers.
-
-### Inbound move reservations (#7237)
-
-`internal/database/inboundmove` stores coordinator jobs and participant receipts in SQLite and PostgreSQL. Jobs bind a UUID to one logical inbound, its source and destination, and a snapshot digest. The generated job ID is the epoch. Participant receipts track a panel-local resource and the newest epoch seen for that coordinator and inbound. Reservations survive restarts, and releasing them retains the receipts for idempotent retries. The rows contain digests and identifiers only. They are included in database migration alongside panel state.
-
-The coordinator records a dispatch before calling a participant. Expiry lets a worker inspect the same step for authenticated evidence. A worker may send a new command only after claiming an undispatched step. Checkpoint writes run on the traffic writer, and participant calls run outside the write transaction. Ownership finalization uses the recorded destination verification and updates the central inbound atomically with its checkpoint.
-
-Node polling records move state before fetching the snapshot and checks it again before merging. This prevents a delayed poll from adopting a staged copy after the reservation changes. The coordinator reads the inbound, client associations, shared memberships, dependent references, central counters and node/email baselines in one database snapshot. That internal capture includes credentials and must stay out of progress responses and logs.
-
-The participant transport negotiates panel identity over verified HTTPS and binds requests to an enrolled node token or verified client certificate. An administrator uses the Inbounds move dialog to preview the change, reserve it and start the worker. Compatible nodes can be explicitly enrolled using the configured node-admin credential. Reservation and step status bind the GUID, generations, epoch, resource and digest. Recovery status lets the enrolled credential inspect its high-water mark and latest receipt without authorizing a runtime mutation.
-
-The participant compares its stored inbound configuration and current client memberships with the coordinator's preview digest. It repeats that comparison before source quiescence and cleanup. The coordinator stages and validates the disabled destination before quiescing the source. It preserves previously recorded usage on the master and leaves both Xray processes running. An established TCP connection can continue after listener removal. Usage during the cutover may be skipped. After cleanup, the operator can review the new assignment, adjust destination settings and enable the inbound manually. Inbounds backed by MTProto, TUIC or AmneziaWG and inbounds with managed fallback relationships fail preflight.
-
-A lost reply can be reconciled from the same authenticated participant's durable step receipt. Explicit recovery can retry the exact bound request when the peer has no receipt or verify and finish a pending runtime intent. Changed process or database generations pause in-flight moves. Explicit Recover or Safe Abort can rebind the exact operation after authenticated coordinator and participant receipts, high-water marks, and current inbound state agree. Missing acknowledged receipts and conflicting ownership leave reservations in place. Before resuming with a staged destination, compare its transferable configuration and complete client membership with the digest recorded in the preview. Idle enrollment can be refreshed by an administrator with the same credential. The panel's restore endpoints require backups to preserve completed move history and wait for active moves to be resolved. SQLite checks the uploaded image before replacement. PostgreSQL archive restores validate history inside the restore transaction. Replacing a database outside these restore endpoints requires operator reconciliation with the other panel.
-
-An unstarted reservation from before a panel restart can be cancelled after verifying that its ledger is empty on the coordinator and participants. Create a fresh preview before starting again. During partial reservation, the coordinator requires durable terminal replies even from peers whose reserve reply was missing. A peer with no reservation records a terminal receipt without deleting data, so a delayed Reserve cannot revive the move.
-
-For a disabled move that failed before source quiescence, the administrator can safely cancel. The coordinator persists the abort direction before sending requests, releases the disabled destination first (deleting only its bound staged inbound after proving its listener absent), then releases the source without changing it. Each release has an exact durable receipt; retrying cancellation after a lost acknowledgement resumes the same abort. The central fence stays until both acknowledgements commit. Once quiescence is uncertain, cancellation is refused; explicit recovery may reverify the bound disabled destination, revalidate the local master source, commit the missing disable and remove only its listener.
 
 ---
 
@@ -687,9 +640,10 @@ them with a comment starting `@claude review` on a PR or `@claude analyze` on an
   columns. Parsing/validation happens in services and the `xray` package, not in GORM.
 - **Hot-reload is the default; full restart is the fallback.** Changes that look config-only
   but cause a restart usually mean the diff in `xray/hot_diff.go` didn't recognize them as hot.
-- **Node TLS:** remote calls honor `TlsVerifyMode` (`verify`/`skip`/`pin`/`mtls`). "Works on
-  skip, fails on verify/pin/mtls" → cert/fingerprint handling in `service/node.go`
-  (`FetchCertFingerprint`), `service/node_mtls.go`, and `runtime/tls_client.go`.
+- **Agent sync:** the panel never calls a node. "Node shows online but nothing applies" →
+  `ConfigDirty`/`AgentRevision` (compare `sha256` of the rendered JSON with the agent's
+  `AppliedRevision` in `internal/agent/state.go`); "cannot enroll" → 24 h one-time token or a
+  rotated secret (`service/agent_credentials.go`).
 - **Restart is signal-driven.** `main.go` traps SIGHUP to restart panel+sub servers; the
   in-process restart hook (`global.SetRestartHook`) funnels into the same path.
 - **i18n:** backend catalogs in `internal/web/translation/` (14 locales, shared with the

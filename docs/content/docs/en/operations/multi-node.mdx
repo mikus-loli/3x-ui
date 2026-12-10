@@ -1,43 +1,60 @@
 ---
-title: Multi-node & Managed Hosts
-description: Manage multiple 3x-ui panels from one master, with API-token or mTLS trust, heartbeats, and per-inbound host overrides for subscriptions.
+title: Agent nodes & Managed Hosts
+description: Manage many servers from one panel with x-ui-agent — the agent pulls its Xray configuration, supervises Xray, and pushes traffic and telemetry — plus per-inbound host overrides for subscriptions.
 icon: Boxes
 ---
 
-3x-ui can manage **multiple servers** from a single master panel, and override
-how each inbound is advertised in subscriptions with **managed hosts**.
+3x-ui can manage **multiple servers** from a single panel. A managed server runs
+no panel at all: it runs the lightweight `xui-agent` process and an `xray`
+binary. The agent keeps an outbound HTTPS connection to the panel, pulls the
+Xray configuration the panel renders for that node, supervises the local `xray`
+child process, and pushes traffic and telemetry back every few seconds.
 
-## Nodes
-
-A **node** is another 3x-ui panel that your master panel manages over the node's
-API. The master polls each node and shows its status, versions, CPU/memory,
-uptime, and traffic in one place.
-
-### Agent nodes
-
-An **agent node** runs no panel. The lightweight `xui-agent` process enrolls with
-the master over an outbound HTTPS connection, pulls the Xray configuration the
-master renders for that node, supervises the local `xray` child process, and
-pushes traffic, online users, CPU/memory and uptime back every few seconds.
 Because the node never listens for management traffic, it needs no inbound panel
-port, API token, certificate or port forwarding.
+port, firewall opening, API token, certificate, or port forwarding. The panel is
+the only configuration authority.
+
+## How a node works
+
+- **Configuration flows down.** Inbounds and clients assigned to the node are
+  rendered by the panel. Any edit marks the node's configuration dirty and the
+  agent applies the new revision on its next sync (every 5 seconds by default).
+- **Counters flow up.** Each sync carries inbound and per-client traffic deltas,
+  online emails, active inbound tags, Xray state and version, CPU/memory, uptime,
+  and network counters. A batch carries a monotonic sample ID, so a retried batch
+  is applied exactly once.
+- **Commands are queued.** Restarting Xray on a node stores a command; the agent
+  runs it and acknowledges it on its next sync. Restarts are never fired directly
+  into the node.
+- **Enrollment is one-time.** Creating the node mints a single-use token. The
+  first sync exchanges it for a per-enrollment secret; only the SHA-256 hash of
+  that secret is stored on the panel.
+
+<Callout type="warn">
+  Adding another panel as a node over its API — with an API token or mTLS client
+  certificate — is no longer supported, and neither is a chain of nodes reporting
+  sub-nodes. A node must run `x-ui-agent`. Remove old panel nodes and enroll them
+  again with the agent before upgrading.
+</Callout>
+
+## Enroll an agent node
 
 <Steps>
 
 <Step>
-### Create the node on the master
+### Create the node on the panel
 
-On **Nodes**, choose **Add agent node**, enter a name and optional group, and
-create it. The panel shows a one-time enrollment token and a ready-to-paste
-`config.json`. The token expires after 24 hours and stops working after the
-first successful enrollment.
+Open **Nodes** and choose **Add agent node**. Enter a name plus an optional group
+and remark. The panel shows a single-use enrollment token, its expiry (24 hours),
+and a ready-to-paste `config.json`.
 </Step>
 
 <Step>
-### Install the agent on the host
+### Install the agent on the server
 
-Copy the `xui-agent` binary and an `xray` binary to the node, then start the
-agent with the generated configuration:
+The release archive ships the `xui-agent` binary next to `x-ui`; a source
+checkout builds it with `make build-agent`. Copy `xui-agent` and an `xray` binary
+to the node, then write the generated configuration:
 
 ```json
 {
@@ -53,116 +70,86 @@ agent with the generated configuration:
 xui-agent -config /etc/x-ui-agent/config.json
 ```
 
-The first sync enrolls the node and stores its secret in
-`/etc/x-ui-agent/state.json`; later starts only need `server` and `dataDir`. If
-`xrayPath` is omitted it defaults to `<dataDir>/bin/xray`, and geo data files are
-looked up next to that binary (`XRAY_LOCATION_ASSET`).
+Run it under systemd so it restarts with the host:
+
+```bash
+sudo tee /etc/systemd/system/x-ui-agent.service >/dev/null <<'UNIT'
+[Unit]
+Description=3x-ui agent node
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/xui-agent -config /etc/x-ui-agent/config.json
+Restart=always
+RestartSec=3
+LimitNOFILE=1048576
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+sudo systemctl daemon-reload && sudo systemctl enable --now x-ui-agent
+```
+
+`server` must include the panel's base path when it has one. The first sync
+enrolls the node and stores its secret in `/etc/x-ui-agent/state.json`; later
+starts only need `server` and `dataDir`. If `xrayPath` is omitted it defaults to
+`<dataDir>/bin/xray`, and geo data files are looked up next to that binary
+(`XRAY_LOCATION_ASSET`). Logs are written under `<dataDir>/logs`.
+
+If the panel is reached through a proxy with a private CA, point `caCertFile` at
+that CA; `insecureSkipTls` disables verification, for testing only. `certFile`
+and `keyFile` add a client certificate when the proxy requires one.
 </Step>
 
 <Step>
 ### Confirm it is serving
 
 The node appears online within one sync interval. Its row shows the agent
-version, Xray state, CPU/memory and traffic. If the agent cannot start Xray, the
-reported error stays visible on the row while the rest of the node stays online.
+version, Xray state, CPU/memory, uptime, and traffic. If the agent cannot start
+Xray, the reported error stays visible on the row while the rest of the node
+keeps syncing.
 </Step>
 
 </Steps>
 
-Creating, editing, deleting inbounds and clients on the master marks that node's
-configuration dirty; the agent applies the new configuration on its next sync.
-Changes are only rendered from the master, so edit agent-node inbounds from the
-master, never locally. Restarting Xray is queued as a command and acknowledged
-by the agent; restarting or updating a panel is panel-only and disabled for
-agent nodes.
+## Manage inbounds and clients
+
+Assign an inbound to the node in the inbound form; the panel then renders and
+pushes it. Only Xray-native proxy protocols can live on an agent node — VLESS,
+VMess, Trojan, Shadowsocks, Hysteria2, WireGuard and MASQUE. Sidecar protocols
+(MTProto, TUIC, AmneziaWG) and HTTP/Mixed inbounds stay on the panel host.
+Create, edit, and delete clients from the panel — never edit the node's applied
+configuration locally, because the next sync overwrites it.
+
+Restarting Xray is queued as a command and acknowledged by the agent. There is no
+panel to restart or update on the node: the agent binary is upgraded by replacing
+it and restarting the service.
 
 <Callout type="info">
-  Disabling an agent node stops its local Xray process but keeps the agent
-  syncing. Re-enabling it restarts Xray with the last applied configuration.
-  Regenerate the enrollment token if the host is rebuilt or the agent state is
-  lost.
+  Disabling an agent node tells the agent to stop its local Xray process and drop
+  its traffic baseline; the agent keeps syncing. Re-enabling it restarts Xray with
+  the last applied configuration. If the agent has not enrolled before the token
+  expires, or the host is rebuilt and `state.json` is lost, reissue the enrollment
+  token from the node's row.
 </Callout>
 
-### Add a node
+## Telemetry, history, and groups
 
-Provide the node's connection details:
+The Nodes page shows every agent's status, agent and Xray versions, CPU/memory,
+uptime, live network speed, traffic totals, and online counts in one place. Each
+node keeps its own metric history, and rows can be grouped and ordered manually.
+`node.up` / `node.down` events fire when an agent starts or stops syncing; they
+feed the [Telegram bot](/docs/operations/telegram-bot) and
+[Discord bot](/docs/operations/discord-bot) alerts.
 
-| Field             | Notes                                                                 |
-| ----------------- | --------------------------------------------------------------------- |
-| **Name**          | Unique label (e.g. `de-fra-1`).                                        |
-| **Scheme**        | `https` (default) or `http`.                                          |
-| **Address / Port**| The node panel's host and port.                                       |
-| **Base path**     | The node's web base path.                                             |
-| **API token**     | A Bearer token created on the node. Optional in mTLS mode, except for **Update panel** (needs `node-admin`). |
-| **TLS verify**    | `verify` (default), `skip`, `pin` (pin a cert SHA-256), or `mtls`.    |
-| **Inbound sync**  | `all` inbounds, or `selected` by tag.                                 |
-| **Outbound tag**  | Optionally reach the node **through** a named outbound (egress bridge).|
+## Traffic accounting
 
-The master verifies reachability when you add or test a node. It then sends a
-**heartbeat** every few seconds, updating the node's status (`online` / `offline`)
-and emitting `node.up` / `node.down` events (see the
-[Telegram bot](/docs/operations/telegram-bot) and [Discord bot](/docs/operations/discord-bot)).
-
-<Callout type="info">
-  Nodes are identified by a stable per-panel GUID, so a node keeps its identity
-  across restarts. A node can itself manage further nodes — the master surfaces
-  those as read-only **transitive** sub-nodes (Node 1 → Node 2 → Node 3).
-</Callout>
-
-### Restart a node
-
-Open a directly configured node's action menu and choose **Restart Xray** or
-**Restart Panel**, then confirm the node name. Restart Xray interrupts that
-node's active Xray connections. Restart Panel restarts its panel and subscription
-services after a three-second delay; the success message acknowledges the request,
-and the node may be temporarily unavailable.
-
-Restart actions are disabled for disabled nodes and read-only transitive nodes.
-An enabled node can be contacted even when its last heartbeat says offline.
-Connection and permission failures are reported without automatically retrying.
-
-Xray restart supports the node's existing `node-sync`, `node-admin`, and `admin`
-API tokens. Panel restart requires `node-admin` or `admin`; mTLS connections must
-also present an explicit `node-admin` bearer token. Update older nodes before
-using `node-admin` for panel restart. The master-side node actions retain the
-normal Nodes API permissions.
-
-### Mutual TLS (mTLS) between master and node
-
-For the strongest trust, use `tlsVerifyMode = mtls` (requires `https`):
-
-<Steps>
-
-<Step>
-### Get the master's CA
-
-On the master, fetch its node-auth CA certificate (the CA private key never
-leaves the panel).
-</Step>
-
-<Step>
-### Trust it on the node
-
-Paste that CA into the node's "trusted CA" setting. It takes effect on the node's
-next restart.
-</Step>
-
-<Step>
-### Switch the node to mTLS
-
-Set the node's TLS verify mode to `mtls`. The master now presents a client
-certificate instead of an API token.
-
-<Callout type="warn">
-  A node reached over mTLS without a token only has the `node-sync` scope, which
-  cannot run **Update panel** (the node answers HTTP 403, "this API token is not
-  permitted to access this endpoint"). To update such a node from the master,
-  create an API token with the `node-admin` scope on the node and paste it into
-  the master's **API token** field for that node. Keep TLS verify on `mtls`.
-</Callout>
-</Step>
-
-</Steps>
+Traffic and online-client state reported by agents are merged into the panel's own
+counters. Sample IDs make replays idempotent: a batch that was applied but whose
+reply was lost is not billed twice. If a node is offline, the panel keeps the last
+committed sample and shows the last update time on the node row; edits made while it is away
+stay dirty and apply when it returns.
 
 ## Managed hosts
 
@@ -185,106 +172,10 @@ formats** or **scoped to specific nodes**.
   private while clients connect through the CDN edge.
 </Callout>
 
-## Verify recovery from interrupted node sync
-
-Run fault tests on a disposable master and node. Give a synthetic client an
-inbound and a known traffic counter, then interrupt one snapshot reply and
-discard a delete reply after the node processes it. Keep the heartbeat path
-available. Check that the master retains the pending delete generation until it
-receives a verified response. A failed snapshot leaves its accounting baseline
-in place. After the next successful snapshot, compare the change with the
-known counter delta and confirm that replaying it adds no additional usage.
-
-On production systems, verify recovery with read-only observations:
-
-- Compare node heartbeat, the online observation time, and the last successful
-  accounting merge. Heartbeat availability and accounting freshness are
-  independent.
-- Warm and cold snapshot timeouts can earn a longer retry budget, capped at
-  30 seconds. Three sufficiently fast successful polls reduce the budget by one
-  step. Consistently slow successful polls keep their learned budget.
-- The master logs detailed failure timings at the first failure and at
-  power-of-two milestones. Use Debug logging to see sampled successful polls.
-  Match the trace ID across panels when the master reports
-  `server_sample=admitted`. An `unconfirmed` trace may have reached the slave
-  even if the master received no acknowledgement. The slave limits sampling to
-  one admitted trace per second.
-- Phase logs use `missing` for unmeasured values and `0` for measured values
-  that round down to zero. Connection acquisition includes connection reuse or
-  setup, and TTFB is elapsed request time. Body bytes are counted after
-  transparent decompression. SQL acquisition includes opening the snapshot
-  transaction, and materialization includes queries, row scans, and non-hash
-  builder work. Response write timing includes streaming compression, while
-  final gzip flush and kernel transfer are unmeasured.
-- Check the pending delete count and oldest age. A legacy receiver that only
-  confirms storage absence must be upgraded before it can verify runtime
-  cleanup. Healthy nodes should continue to sync while another node retries.
-- After recovery, confirm that the intended generation leaves the queue and
-  that online observations and counter baselines converge. Leave the queue
-  intact and perform fault injection on disposable panels.
-
-### Pending deletes from before an upgrade
-
-The master can recover a binding from the original local record ID when it
-still exists with the original email. When that evidence is gone and the node
-still has a record, the generation stays queued and is quarantined. Its next
-probe can verify that the client is absent without deleting the current record.
-The queue distinguishes `original_identity_unavailable`, `receiver_identity_mismatch`
-and `bound_peer_required`.
-
-Use backups or provisioning history to identify the original incarnation before
-changing desired state. If the original client is still provably the receiver's
-current record and should be removed, use the receiver's supported client
-management interface and let the master's next probe verify runtime absence.
-Keep any replacement that has a different incarnation. When an intended
-replacement belongs on this master, manage its attachment through the normal
-client workflow so the new desired state supersedes the old delete. A receiver
-without binding support must be upgraded before it can verify the queued
-operation. Keep the pending row and generation intact throughout recovery.
-
-A bound delete can also remove a runtime-only VLESS user whose live handler
-reports the bound email and UUID while the original receiver row still exists.
-The receiver rechecks the binding and desired attachments before touching the
-running core. A normal retry can reuse the original row if removal was interrupted.
-The receiver retains that row while a required restart, unavailable inventory, or
-settings-only membership blocks proof. It skips handlers that Xray explicitly
-identifies as lacking user management. Other inventory failures keep the generation pending.
-While a generation is pending, compatible peers still reconcile changed remarks
-on independently identified, managed inbounds. The receiver checks the inbound's
-tag and both stored and normalized client membership in the same database write.
-This path does not change credentials, endpoints, subscriptions' sort order, or
-the running core. Whole-inbound replacements, creates, and sweeps remain deferred
-on that receiver. Traffic snapshots, targeted mutations, and other nodes continue.
-The affected node reports `configDirty: true` in the master node API until its
-backlog settles. The master's `node traffic sync: reconcile for <node> failed`
-warning gives the reason for the retry while traffic collection continues. With
-an older receiver, an ambiguous tag, or an oversized backlog, automatic remark
-repair also waits.
-For an urgent unrelated structural edit, verify the exact inbound and its client
-memberships on the receiver, then apply the scoped edit there and reflect that
-intent on the master. Preserve the pending generation for verification.
-Runtime-only users whose identity cannot be established need operator verification.
-A database restore can lose or rewind the original evidence and requires the
-restore/replay precautions tracked in [#7391](https://github.com/MHSanaei/3x-ui/issues/7391).
-
-A replay with a saved receiver binding can remove local settings-only
-memberships when their stored credentials and creation identity match that
-binding. A verify-only replay leaves them intact. For `legacy_membership` or
-`runtime_remnant`, compare the receiver's desired state and runtime inventory
-for the affected inbound. Confirm the original incarnation before any repair
-and leave the generation pending if the evidence is incomplete.
-
-## Online presence and accounting
-
-New peers request scoped presence on the existing authenticated heartbeat with `X-3x-Node-Online: 1` after a lightweight status probe advertises support. Presence has its own deadline. A busy writer or transient read failure leaves the last validated observation intact until it ages out. A valid heartbeat can refresh online presence while a snapshot fetch or accounting merge is failing. Accounting failures continue to appear in the node sync diagnostics. Older peers continue to publish presence through the snapshot path.
-
-The heartbeat carries the age of each reporting host's sample, including when it is relayed through another node. The master checks the enrolled peer, move state and current memberships before attributing any online identities. An empty measured sample can report zero. Missing, expired or incomplete coverage remains distinguishable. An oversized report leaves the prior sample to age normally. Membership validation runs outside the writer. The final revision check and publication share the writer's ordering with membership edits.
-
-New snapshot consumers request `omitLastOnline=1` on compact fetches because they do not consume the duplicate last-online map. The response still carries every client counter and its last-online timestamp. Older consumers receive the original map.
-
 ## Related
 
 <Cards>
   <Card title="Outbounds & routing" href="/docs/operations/outbounds-routing" description="WARP, NordVPN, outbound subscriptions, and routing." />
   <Card title="Subscription" href="/docs/config/subscription" description="How hosts shape subscription output." />
+  <Card title="Troubleshooting" href="/docs/help/troubleshooting" description="Diagnose a node that is offline or not applying configuration." />
 </Cards>

@@ -1,7 +1,6 @@
 package service
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"slices"
@@ -12,7 +11,6 @@ import (
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
-	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 	"github.com/mhsanaei/3x-ui/v3/internal/xray"
 )
 
@@ -300,7 +298,6 @@ func (s *ClientService) bulkDelInboundClients(inboundSvc *InboundService, inboun
 		return fail(err)
 	}
 
-	var pending []model.NodePendingClientDelete
 	var removeEmails []string
 	var next map[string]*model.ClientRecord
 	err = mutation.commitThen(inbound, nodeFullClientDelete, func(tx *gorm.DB) error {
@@ -360,10 +357,6 @@ func (s *ClientService) bulkDelInboundClients(inboundSvc *InboundService, inboun
 			return err
 		}
 		slices.Sort(detach)
-		pending, err = queueNodeClientDeletes(tx, inbound.NodeID, detach)
-		if err != nil {
-			return err
-		}
 		// Detaching a link can change the effective flow on the canonical row.
 		// Advance only to revisions observed in this mutation's own transaction.
 		next, err = plan.load(tx, detach)
@@ -382,8 +375,6 @@ func (s *ClientService) bulkDelInboundClients(inboundSvc *InboundService, inboun
 	res.committed = true
 	InvalidateSubData()
 
-	// The per-node dirty generation and pending-delete ticket protect the
-	// committed detach during delivery. Only a final delete tombstones the email.
 	if inbound.NodeID == nil {
 		if len(removeEmails) > 0 {
 			rt, err := inboundSvc.runtimeFor(inbound)
@@ -396,29 +387,8 @@ func (s *ClientService) bulkDelInboundClients(inboundSvc *InboundService, inboun
 		}
 		return res
 	}
-	if len(pending) == 0 || len(pending) > nodeBulkPushThreshold {
-		s.recordClientNodeDeferred(inbound.NodeID)
-		return res
-	}
-	rt, push, _, err := inboundSvc.nodePushPlan(inbound)
-	if err != nil {
-		logger.Warning("BulkDelete: node runtime lookup after commit failed:", err)
-	} else if push {
-		mutation.push(s, rt, inbound, func(ctx context.Context, batch *nodeClientBatch) bool {
-			complete := true
-			for _, row := range pending {
-				result, attempted, err := applyNodeClientDelete(ctx, rt, row)
-				if !batch.acknowledge(result, err) {
-					return false
-				}
-				complete = complete && attempted
-			}
-			return complete
-		})
-	}
-	if err != nil || !push {
-		s.recordClientNodeDeferred(inbound.NodeID)
-	}
+	// The detach is committed; the agent applies it on its next config sync.
+	s.recordClientNodeDeferred(inbound.NodeID)
 	return res
 }
 

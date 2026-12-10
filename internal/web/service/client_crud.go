@@ -21,7 +21,6 @@ import (
 	"github.com/mattn/go-sqlite3"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
-	"github.com/mhsanaei/3x-ui/v3/internal/database/inboundmove"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 	"github.com/mhsanaei/3x-ui/v3/internal/tuic"
@@ -337,9 +336,8 @@ func (s *ClientService) CreateWithContext(ctx context.Context, inboundSvc *Inbou
 		adds = append(adds, &model.Inbound{Id: ibId, Settings: string(settingsPayload), NodeID: inbound.NodeID, Protocol: inbound.Protocol})
 		prepared[ibId] = clientForInbound
 	}
-	pushes := make([]queuedClientCreate, len(adds))
-	needRestart, saveErr := s.createMixedInboundBatches(inboundSvc, client, adds, prepared, pushes, now)
-	// Finish create metadata before remote delivery can overlap a later rename.
+	needRestart, saveErr := s.createMixedInboundBatches(inboundSvc, client, adds, prepared, now)
+	// Finish create metadata before the agent sync can overlap a later rename.
 	if saveErr == nil && client.ClientHostRuleIds != nil {
 		saveErr = database.GetDB().Model(&model.ClientRecord{}).
 			Where("email = ?", client.Email).
@@ -348,8 +346,7 @@ func (s *ClientService) CreateWithContext(ctx context.Context, inboundSvc *Inbou
 	if saveErr == nil && (payload.LimitHwid > 0 || (emailTaken && existing.LimitHwid != payload.LimitHwid)) {
 		saveErr = s.setClientLimitHwidByEmail(client.Email, payload.LimitHwid)
 	}
-	remoteRestart, pushErr := s.pushClientCreates(ctx, pushes)
-	return needRestart || remoteRestart, errors.Join(saveErr, pushErr)
+	return needRestart, saveErr
 }
 
 type createWritePlan struct {
@@ -365,10 +362,9 @@ type createNodeBatch struct {
 	nodeID    *int
 	prepared  map[int]model.Client
 	protocols map[int]model.Protocol
-	pushes    map[int]*queuedClientCreate
 }
 
-func (s *ClientService) createMixedInboundBatches(inboundSvc *InboundService, client model.Client, adds []*model.Inbound, prepared map[int]model.Client, pushes []queuedClientCreate, now int64) (bool, error) {
+func (s *ClientService) createMixedInboundBatches(inboundSvc *InboundService, client model.Client, adds []*model.Inbound, prepared map[int]model.Client, now int64) (bool, error) {
 	const batchTargets = 12
 	groups := make(map[int][]int)
 	eligible := make(map[int]bool)
@@ -380,9 +376,8 @@ func (s *ClientService) createMixedInboundBatches(inboundSvc *InboundService, cl
 		}
 		if !isTunnelCreateProtocol(add.Protocol) {
 			if _, checked := eligible[nodeID]; !checked {
-				rt, push, _, err := inboundSvc.nodePushPlan(add)
-				_, remote := rt.(*runtime.Remote)
-				eligible[nodeID] = err == nil && (nodeID == 0 || !push || remote)
+				_, _, _, err := inboundSvc.nodePushPlan(add)
+				eligible[nodeID] = err == nil
 			}
 			if eligible[nodeID] {
 				groups[nodeID] = append(groups[nodeID], i)
@@ -390,7 +385,7 @@ func (s *ClientService) createMixedInboundBatches(inboundSvc *InboundService, cl
 			}
 		}
 		applies = append(applies, inboundApply{id: add.Id, nodeID: add.NodeID, run: func() (bool, error) {
-			return s.addInboundClient(inboundSvc, add, true, &pushes[i], nil)
+			return s.addInboundClient(inboundSvc, add, true, nil)
 		}})
 	}
 	for _, nodeID := range slices.Sorted(maps.Keys(groups)) {
@@ -399,12 +394,10 @@ func (s *ClientService) createMixedInboundBatches(inboundSvc *InboundService, cl
 			batch := createNodeBatch{
 				nodeID: adds[positions[0]].NodeID, prepared: prepared,
 				protocols: make(map[int]model.Protocol, len(positions)),
-				pushes:    make(map[int]*queuedClientCreate, len(positions)),
 			}
 			for j, i := range positions {
 				ids[j] = adds[i].Id
 				batch.protocols[ids[j]] = adds[i].Protocol
-				batch.pushes[ids[j]] = &pushes[i]
 			}
 			applies = append(applies, inboundApply{id: ids[0], nodeID: batch.nodeID, batch: true, run: func() (bool, error) {
 				var errs []error
@@ -433,7 +426,7 @@ func (s *ClientService) createMixedInboundBatches(inboundSvc *InboundService, cl
 					if !slices.Contains(remaining, adds[i].Id) {
 						continue
 					}
-					nr, err := s.addInboundClient(inboundSvc, adds[i], true, &pushes[i], nil)
+					nr, err := s.addInboundClient(inboundSvc, adds[i], true, nil)
 					restart = restart || nr
 					if err != nil {
 						errs = append(errs, fmt.Errorf("inbound %d: %w", adds[i].Id, err))
@@ -458,7 +451,7 @@ func isCreateBatchConstraint(err error) bool {
 }
 
 // allLocalNonTunnelInbounds checks metadata without reading settings or taking
-// inbound locks, so remote/tunnel operations fall back without blocking on peers.
+// inbound locks, so tunnel operations fall back without blocking on peers.
 func allLocalNonTunnelInbounds(ids []int) bool {
 	if len(ids) == 0 {
 		return false
@@ -498,12 +491,6 @@ func (s *ClientService) createBatchedNonTunnel(inboundSvc *InboundService, clien
 	if batch != nil {
 		expectedNode = batch.nodeID
 	}
-	turns := make(map[int]*nodeConfigTurn)
-	defer func() {
-		for _, turn := range turns {
-			turn.release()
-		}
-	}()
 	txErr := runSerializedTxThen(func(tx *gorm.DB) error {
 		existing := &model.ClientRecord{}
 		err := tx.Where("LOWER(email) = LOWER(?)", client.Email).First(existing).Error
@@ -561,15 +548,6 @@ func (s *ClientService) createBatchedNonTunnel(inboundSvc *InboundService, clien
 				return errFallbackSlowPath
 			}
 		}
-		for _, ids := range chunkInts(uniqueIDs, sqlInChunk) {
-			if err := inboundmove.CheckInboundFences(tx.Statement.Context, tx, ids); err != nil {
-				if batch != nil && errors.Is(err, inboundmove.ErrReserved) {
-					return errFallbackSlowPath
-				}
-				return err
-			}
-		}
-
 		var prunedOrphans map[int]bool
 		idxByID, nextOrphanOffsets, prunedOrphans, err = compactAddOrphansBatched(tx, idxByID, locks, uniqueIDs)
 		if err != nil {
@@ -749,15 +727,7 @@ func (s *ClientService) createBatchedNonTunnel(inboundSvc *InboundService, clien
 			}
 		}
 		return nil
-	}, func() {
-		if expectedNode != nil {
-			for _, plan := range plans {
-				if turn := reserveNodeConfigTurn(*expectedNode, plan.inbound.Id, nodeClientDelta); turn != nil {
-					turns[plan.inbound.Id] = turn
-				}
-			}
-		}
-	})
+	}, nil)
 	if errors.Is(txErr, errFallbackSlowPath) {
 		return false, false, nil
 	}
@@ -778,10 +748,8 @@ func (s *ClientService) createBatchedNonTunnel(inboundSvc *InboundService, clien
 		}
 	}
 	if expectedNode != nil {
-		s.queueBatchedNodeCreates(inboundSvc, batch, plans, turns)
-		saveErr := errors.Join(errs...)
-		s.recordClientNodeFailure(expectedNode, &saveErr)
-		return false, true, saveErr
+		// The commit marked the node dirty; its next config sync carries the batch.
+		return false, true, errors.Join(errs...)
 	}
 	needRestart := false
 	if len(plans) > 0 {
@@ -832,33 +800,6 @@ func (s *ClientService) createBatchedNonTunnel(inboundSvc *InboundService, clien
 	return needRestart, true, errors.Join(errs...)
 }
 
-func (s *ClientService) queueBatchedNodeCreates(inboundSvc *InboundService, batch *createNodeBatch, plans []createWritePlan, turns map[int]*nodeConfigTurn) {
-	if len(plans) == 0 {
-		return
-	}
-	rt, push, _, err := inboundSvc.nodePushPlan(plans[0].inbound)
-	remote, remoteOK := rt.(*runtime.Remote)
-	for _, plan := range plans {
-		id := plan.inbound.Id
-		turn := turns[id]
-		if turn == nil || err != nil || !push || !remoteOK || !plan.client.Enable {
-			s.recordClientNodeDeferred(batch.nodeID)
-			continue
-		}
-		client := plan.client
-		client.AllowedIPsByInbound = nil
-		raw, err := json.Marshal(client)
-		if err != nil {
-			s.recordClientNodePush(*batch.nodeID, true, runtime.ClientApplyResult{}, err)
-			continue
-		}
-		previous := *plan.inbound
-		previous.Settings = plan.prevSettings
-		batch.pushes[id].prepare(turn, remote, &previous, plan.inbound, string(raw), plan.pruned)
-		delete(turns, id)
-	}
-}
-
 // getInboundForClientPreparation returns the settings blob only for protocols
 // that need it to prepare the client before any writes.
 func getInboundForClientPreparation(id int, generateSecret bool) (*model.Inbound, error) {
@@ -891,8 +832,8 @@ type inboundApply struct {
 	run    func() (bool, error)
 }
 
-// fanoutInboundApplies runs the applies with the node pushes overlapping, so a
-// client spanning several nodes no longer costs one RPC round-trip per node.
+// fanoutInboundApplies runs the applies with different inbounds overlapping, so
+// a client spanning several inbounds no longer pays one round-trip per node.
 func fanoutInboundApplies(applies []inboundApply) (bool, error) {
 	var needRestart atomic.Bool
 	errs := make([]error, len(applies))
@@ -938,7 +879,7 @@ func (s *ClientService) fanoutInboundClientAdds(inboundSvc *InboundService, adds
 	applies := make([]inboundApply, 0, len(adds))
 	for _, add := range adds {
 		applies = append(applies, inboundApply{id: add.Id, nodeID: add.NodeID, run: func() (bool, error) {
-			return s.addInboundClient(inboundSvc, add, true, nil, bindings)
+			return s.addInboundClient(inboundSvc, add, true, bindings)
 		}})
 	}
 	return fanoutInboundApplies(applies)

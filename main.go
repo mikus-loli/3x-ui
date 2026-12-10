@@ -385,27 +385,6 @@ func updateTgbotSetting(tgBotToken string, tgBotChatid string, tgBotRuntime stri
 	}
 }
 
-// encryptNodeTokens re-encrypts stored tokens after enablement or rotation.
-// It requires migration|required mode and a configured key.
-func encryptNodeTokens() {
-	_ = godotenv.Load()
-	if err := initNodeTokenCrypto(); err != nil {
-		fmt.Println("node-token encryption init failed:", err)
-		os.Exit(1)
-	}
-	var changed, skipped int
-	err := withCLIWorkingDatabase(func() error {
-		var err error
-		changed, skipped, err = (&service.NodeService{}).MigrateNodeTokensToActiveKey()
-		return err
-	})
-	if err != nil {
-		fmt.Println("token migration failed:", err)
-		os.Exit(1)
-	}
-	fmt.Printf("node-token migration complete: %d re-encrypted, %d already current/skipped\n", changed, skipped)
-}
-
 // updateSetting updates various panel settings including port, credentials, base path, listen IP, and two-factor authentication.
 func updateSetting(port int, username string, password string, webBasePath string, listenIP string, resetTwoFactor bool) error {
 	settingService := service.SettingService{}
@@ -704,8 +683,6 @@ func main() {
 		installAmneziaWGKernelModule()
 	case "migrate":
 		migrateDb()
-	case "encrypt-tokens":
-		encryptNodeTokens()
 	case "migrate-db":
 		if err := migrateDbCmd.Parse(os.Args[2:]); err != nil {
 			fmt.Println(err)
@@ -817,7 +794,6 @@ Commands:
     run            run web panel
     migrate        migrate from other/old x-ui
     migrate-db     SQLite <-> .dump (--dump/--restore) or copy into PostgreSQL (--dsn)
-    encrypt-tokens encrypt node bearer tokens with the configured active key
     setting        set settings
     install-awg-kernel
                    build and install the AmneziaWG kernel module (required for

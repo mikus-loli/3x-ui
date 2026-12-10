@@ -42,8 +42,7 @@ func TestUpdateInbound_NodeMtprotoShareAddrIsEditable(t *testing.T) {
 	}
 }
 
-// Converting a node inbound to a protocol that never lives on a node is still
-// refused, and so is one the node's panel is too old to run.
+// Converting an agent-node inbound to a sidecar-only protocol is still refused.
 func TestUpdateInbound_RejectsProtocolChangeToNodeIneligible(t *testing.T) {
 	setupConflictDB(t)
 	nodeID := 6
@@ -63,10 +62,10 @@ func TestUpdateInbound_RejectsProtocolChangeToNodeIneligible(t *testing.T) {
 		settings string
 		wantErr  string
 	}{
-		{"panel-local protocol", model.HTTP, `{"accounts":[]}`, "cannot be assigned to a node"},
+		{"panel-local protocol", model.HTTP, `{"accounts":[]}`, "cannot be assigned to an agent node"},
 		{
 			"protocol newer than the node", model.MTProto,
-			`{"clients":[{"email":"vn-c","enable":true,"secret":"ee0123456789abcdef0123456789abcdef"}]}`, "need v3.5.0 or newer",
+			`{"clients":[{"email":"vn-c","enable":true,"secret":"ee0123456789abcdef0123456789abcdef"}]}`, "cannot be assigned to an agent node",
 		},
 	}
 	for _, tc := range cases {

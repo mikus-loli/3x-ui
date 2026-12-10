@@ -1607,6 +1607,9 @@ func (s *XrayService) restartXrayFromForDropGen(isForce bool, origin, trigger Xr
 	if !isForce && isManuallyStopped.Load() {
 		return nil
 	}
+	if config.MasterOnly() {
+		return nil
+	}
 	// Committed traffic maintenance can take the Xray lock to update the live snapshot.
 	if _, _, err := s.inboundService.AddTraffic(nil, nil); err != nil {
 		logger.Warning("traffic maintenance before Xray restart failed:", err)

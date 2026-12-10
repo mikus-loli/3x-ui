@@ -342,24 +342,25 @@ const (
 // startTask schedules background jobs (Xray checks, traffic jobs, cron
 // jobs) which the panel relies on for periodic maintenance and monitoring.
 func (s *Server) startTask(restartXray bool, loc *time.Location) {
-	if restartXray {
+	localCore := restartXray && !config.MasterOnly()
+	if localCore {
 		err := s.xrayService.RestartXrayFrom(true, service.XrayOriginPanelStartup)
 		if err != nil {
 			logger.Warning("start xray failed:", err)
 		}
+		// Check whether xray is running every second
+		_, _ = s.cron.AddJob(cadenceXrayRunning, job.NewCheckXrayRunningJob())
+
+		// Check if xray needs to be restarted every 30 seconds
+		_, _ = s.cron.AddFunc(cadenceXrayRestart, func() {
+			s.xrayService.ApplyPendingRestart()
+		})
+
+		go func() {
+			time.Sleep(time.Second * 5)
+			_, _ = s.cron.AddJob(cadenceXrayTraffic, xrayTrafficJob)
+		}()
 	}
-	// Check whether xray is running every second
-	_, _ = s.cron.AddJob(cadenceXrayRunning, job.NewCheckXrayRunningJob())
-
-	// Check if xray needs to be restarted every 30 seconds
-	_, _ = s.cron.AddFunc(cadenceXrayRestart, func() {
-		s.xrayService.ApplyPendingRestart()
-	})
-
-	go func() {
-		time.Sleep(time.Second * 5)
-		_, _ = s.cron.AddJob(cadenceXrayTraffic, xrayTrafficJob)
-	}()
 
 	// Reconcile mtproto (mtg) sidecars and scrape their traffic
 	mtJob := job.NewMtprotoJob()

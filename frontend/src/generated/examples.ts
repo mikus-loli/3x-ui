@@ -1533,6 +1533,12 @@ export const EXAMPLES: Record<string, unknown> = {
     "onlineComplete": null,
     "onlineCount": 20
   },
+  "NodeGroupAssignment": {
+    "group": "",
+    "ids": [
+      0
+    ]
+  },
   "NodeInboundTraffic": {
     "down": 0,
     "id": 1,

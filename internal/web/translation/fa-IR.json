@@ -1429,7 +1429,8 @@
         "successRate": "نرخ موفقیت",
         "latest": "آخرین",
         "failed": "بررسی ناموفق",
-        "error": "خطا"
+        "error": "خطا",
+        "retention": "Latest 2,000 probe records; cleared when the panel restarts."
       },
       "groupName": "گروه",
       "groupNamePlaceholder": "نام گروه (اختیاری)",
@@ -1447,7 +1448,9 @@
         "duplicate": "گروهی با این نام از قبل وجود دارد",
         "tooLong": "نام گروه باید حداکثر ۶۴ نویسه باشد",
         "failed": "به‌روزرسانی گروه‌های گره ناموفق بود",
-        "save": "ذخیره نام گروه"
+        "save": "ذخیره نام گروه",
+        "assign": "Assign group",
+        "assignHint": "Set a group for the {count} selected node(s). Leave empty to ungroup."
       }
     },
     "settings": {

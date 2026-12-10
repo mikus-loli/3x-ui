@@ -5627,6 +5627,25 @@ export const SCHEMAS: Record<string, unknown> = {
     ],
     "type": "object"
   },
+  "NodeGroupAssignment": {
+    "description": "NodeGroupAssignment is the batch group write contract.",
+    "properties": {
+      "group": {
+        "type": "string"
+      },
+      "ids": {
+        "items": {
+          "type": "integer"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "group",
+      "ids"
+    ],
+    "type": "object"
+  },
   "NodeInboundTraffic": {
     "properties": {
       "down": {

@@ -387,7 +387,7 @@ func (a *NodeController) probe(c *gin.Context) {
 func (a *NodeController) probeHistory(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil || id <= 0 {
-		jsonMsg(c, "invalid node ID", err)
+		jsonMsg(c, "invalid node ID", errors.New("node ID must be a positive integer"))
 		return
 	}
 	hours := 24

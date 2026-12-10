@@ -1429,7 +1429,8 @@
         "successRate": "Tỷ lệ thành công",
         "latest": "Mới nhất",
         "failed": "Kiểm tra thất bại",
-        "error": "Lỗi"
+        "error": "Lỗi",
+        "retention": "Latest 2,000 probe records; cleared when the panel restarts."
       },
       "groupName": "Nhóm",
       "groupNamePlaceholder": "Tên nhóm (tùy chọn)",
@@ -1447,7 +1448,9 @@
         "duplicate": "Đã có nhóm trùng tên",
         "tooLong": "Tên nhóm tối đa 64 ký tự",
         "failed": "Không cập nhật được nhóm nút",
-        "save": "Lưu tên nhóm"
+        "save": "Lưu tên nhóm",
+        "assign": "Assign group",
+        "assignHint": "Set a group for the {count} selected node(s). Leave empty to ungroup."
       }
     },
     "settings": {

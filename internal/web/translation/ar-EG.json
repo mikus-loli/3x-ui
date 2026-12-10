@@ -1429,7 +1429,8 @@
         "successRate": "معدل النجاح",
         "latest": "الأحدث",
         "failed": "فشل الفحص",
-        "error": "خطأ"
+        "error": "خطأ",
+        "retention": "Latest 2,000 probe records; cleared when the panel restarts."
       },
       "groupName": "المجموعة",
       "groupNamePlaceholder": "اسم المجموعة (اختياري)",
@@ -1447,7 +1448,9 @@
         "duplicate": "توجد مجموعة بهذا الاسم بالفعل",
         "tooLong": "يجب ألا يتجاوز اسم المجموعة 64 حرفًا",
         "failed": "تعذّر تحديث مجموعات العُقد",
-        "save": "حفظ اسم المجموعة"
+        "save": "حفظ اسم المجموعة",
+        "assign": "Assign group",
+        "assignHint": "Set a group for the {count} selected node(s). Leave empty to ungroup."
       }
     },
     "settings": {

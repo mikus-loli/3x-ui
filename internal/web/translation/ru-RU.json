@@ -1429,7 +1429,8 @@
         "successRate": "Доля успешных",
         "latest": "Последняя",
         "failed": "Проверка не удалась",
-        "error": "Ошибка"
+        "error": "Ошибка",
+        "retention": "Latest 2,000 probe records; cleared when the panel restarts."
       },
       "groupName": "Группа",
       "groupNamePlaceholder": "Название группы (необязательно)",
@@ -1447,7 +1448,9 @@
         "duplicate": "Группа с таким названием уже существует",
         "tooLong": "Название группы не должно превышать 64 символа",
         "failed": "Не удалось обновить группы узлов",
-        "save": "Сохранить название"
+        "save": "Сохранить название",
+        "assign": "Assign group",
+        "assignHint": "Set a group for the {count} selected node(s). Leave empty to ungroup."
       }
     },
     "settings": {

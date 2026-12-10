@@ -164,6 +164,14 @@ func migrateNodeGroupNameColumn(tx *gorm.DB) error {
 	return migrator.AddColumn(&model.Node{}, "GroupName")
 }
 
+func migrateNodeSortIndexColumn(tx *gorm.DB) error {
+	migrator := tx.Migrator()
+	if !migrator.HasTable(&model.Node{}) || migrator.HasColumn(&model.Node{}, "sort_index") {
+		return nil
+	}
+	return migrator.AddColumn(&model.Node{}, "SortIndex")
+}
+
 func migrateClientKeepAliveRangeColumn() error {
 	migrator := db.Migrator()
 	if !migrator.HasTable(&model.ClientRecord{}) || migrator.HasColumn(&model.ClientRecord{}, "wg_keep_alive_range") {
@@ -238,6 +246,9 @@ func initModels() error {
 		return err
 	}
 	if err := migrateNodeGroupNameColumn(db); err != nil {
+		return err
+	}
+	if err := migrateNodeSortIndexColumn(db); err != nil {
 		return err
 	}
 	models := allModels()

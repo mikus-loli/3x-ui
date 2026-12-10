@@ -1315,6 +1315,11 @@ export interface NodeFleetCounts {
   onlineCount: number;
 }
 
+export interface NodeGroupAssignment {
+  group: string;
+  ids: number[];
+}
+
 export interface NodeInboundTraffic {
   down: number;
   id: number;

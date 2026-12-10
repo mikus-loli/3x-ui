@@ -1429,7 +1429,8 @@
         "successRate": "Відсоток успіху",
         "latest": "Остання",
         "failed": "Перевірка не вдалася",
-        "error": "Помилка"
+        "error": "Помилка",
+        "retention": "Latest 2,000 probe records; cleared when the panel restarts."
       },
       "groupName": "Група",
       "groupNamePlaceholder": "Назва групи (необов'язково)",
@@ -1447,7 +1448,9 @@
         "duplicate": "Група з такою назвою вже існує",
         "tooLong": "Назва групи має містити не більше 64 символів",
         "failed": "Не вдалося оновити групи вузлів",
-        "save": "Зберегти назву"
+        "save": "Зберегти назву",
+        "assign": "Assign group",
+        "assignHint": "Set a group for the {count} selected node(s). Leave empty to ungroup."
       }
     },
     "settings": {

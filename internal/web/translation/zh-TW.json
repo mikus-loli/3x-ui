@@ -1429,7 +1429,8 @@
         "successRate": "成功率",
         "latest": "最新",
         "failed": "探測失敗",
-        "error": "錯誤"
+        "error": "錯誤",
+        "retention": "僅保留最近 2000 條探針記錄，重新啟動面板後清空。"
       },
       "groupName": "分組",
       "groupNamePlaceholder": "分組名稱（選填）",
@@ -1447,7 +1448,9 @@
         "duplicate": "已存在同名分組",
         "tooLong": "分組名稱不能超過 64 個字元",
         "failed": "更新節點分組失敗",
-        "save": "儲存分組名稱"
+        "save": "儲存分組名稱",
+        "assign": "批次分組",
+        "assignHint": "為選取的 {count} 個節點設定分組；留空表示取消分組。"
       }
     },
     "settings": {

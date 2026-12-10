@@ -1556,7 +1556,8 @@
         "successRate": "Miera úspešnosti",
         "latest": "Najnovšie",
         "failed": "Kontrola zlyhala",
-        "error": "Chyba"
+        "error": "Chyba",
+        "retention": "Latest 2,000 probe records; cleared when the panel restarts."
       },
       "groupName": "Skupina",
       "groupNamePlaceholder": "Názov skupiny (voliteľné)",
@@ -1574,7 +1575,9 @@
         "duplicate": "Skupina s týmto názvom už existuje",
         "tooLong": "Názov skupiny môže mať najviac 64 znakov",
         "failed": "Skupiny uzlov sa nepodarilo aktualizovať",
-        "save": "Uložiť názov skupiny"
+        "save": "Uložiť názov skupiny",
+        "assign": "Assign group",
+        "assignHint": "Set a group for the {count} selected node(s). Leave empty to ungroup."
       }
     },
     "settings": {

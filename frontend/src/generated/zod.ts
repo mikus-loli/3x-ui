@@ -1419,6 +1419,12 @@ export const NodeFleetCountsSchema = z.object({
 });
 export type NodeFleetCounts = z.infer<typeof NodeFleetCountsSchema>;
 
+export const NodeGroupAssignmentSchema = z.object({
+  group: z.string(),
+  ids: z.array(z.number().int()),
+});
+export type NodeGroupAssignment = z.infer<typeof NodeGroupAssignmentSchema>;
+
 export const NodeInboundTrafficSchema = z.object({
   down: z.number().int(),
   id: z.number().int(),

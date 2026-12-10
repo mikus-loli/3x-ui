@@ -1556,7 +1556,8 @@
         "successRate": "Success rate",
         "latest": "Latest",
         "failed": "Probe failed",
-        "error": "Error"
+        "error": "Error",
+        "retention": "Latest 2,000 probe records; cleared when the panel restarts."
       },
       "groupName": "Group",
       "groupNamePlaceholder": "Group name (optional)",
@@ -1574,7 +1575,9 @@
         "duplicate": "A group with this name already exists",
         "tooLong": "Group name must be at most 64 characters",
         "failed": "Failed to update node groups",
-        "save": "Save group name"
+        "save": "Save group name",
+        "assign": "Assign group",
+        "assignHint": "Set a group for the {count} selected node(s). Leave empty to ungroup."
       }
     },
     "settings": {

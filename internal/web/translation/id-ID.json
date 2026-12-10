@@ -1429,7 +1429,8 @@
         "successRate": "Tingkat keberhasilan",
         "latest": "Terbaru",
         "failed": "Probe gagal",
-        "error": "Kesalahan"
+        "error": "Kesalahan",
+        "retention": "Latest 2,000 probe records; cleared when the panel restarts."
       },
       "groupName": "Grup",
       "groupNamePlaceholder": "Nama grup (opsional)",
@@ -1447,7 +1448,9 @@
         "duplicate": "Grup dengan nama ini sudah ada",
         "tooLong": "Nama grup maksimal 64 karakter",
         "failed": "Gagal memperbarui grup node",
-        "save": "Simpan nama grup"
+        "save": "Simpan nama grup",
+        "assign": "Assign group",
+        "assignHint": "Set a group for the {count} selected node(s). Leave empty to ungroup."
       }
     },
     "settings": {

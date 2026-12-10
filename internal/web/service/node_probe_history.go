@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-const nodeProbeHistoryCapacity = 100
+const nodeProbeHistoryCapacity = 2000
 
 // NodeProbeRecord is one completed probe attempt. The history is process-local
 // and intentionally not persisted, so a panel restart clears it.

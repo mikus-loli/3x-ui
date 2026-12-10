@@ -1429,7 +1429,8 @@
         "successRate": "Başarı oranı",
         "latest": "En son",
         "failed": "Prob başarısız",
-        "error": "Hata"
+        "error": "Hata",
+        "retention": "Latest 2,000 probe records; cleared when the panel restarts."
       },
       "groupName": "Grup",
       "groupNamePlaceholder": "Grup adı (isteğe bağlı)",
@@ -1447,7 +1448,9 @@
         "duplicate": "Bu ada sahip bir grup zaten var",
         "tooLong": "Grup adı en fazla 64 karakter olabilir",
         "failed": "Düğüm grupları güncellenemedi",
-        "save": "Grup adını kaydet"
+        "save": "Grup adını kaydet",
+        "assign": "Assign group",
+        "assignHint": "Set a group for the {count} selected node(s). Leave empty to ungroup."
       }
     },
     "settings": {

@@ -1429,7 +1429,8 @@
         "successRate": "成功率",
         "latest": "最新",
         "failed": "プローブ失敗",
-        "error": "エラー"
+        "error": "エラー",
+        "retention": "Latest 2,000 probe records; cleared when the panel restarts."
       },
       "groupName": "グループ",
       "groupNamePlaceholder": "グループ名（任意）",
@@ -1447,7 +1448,9 @@
         "duplicate": "同じ名前のグループが既にあります",
         "tooLong": "グループ名は 64 文字以内で入力してください",
         "failed": "ノードグループの更新に失敗しました",
-        "save": "グループ名を保存"
+        "save": "グループ名を保存",
+        "assign": "Assign group",
+        "assignHint": "Set a group for the {count} selected node(s). Leave empty to ungroup."
       }
     },
     "settings": {

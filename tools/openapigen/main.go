@@ -161,6 +161,7 @@ func run(root, outDir string) error {
 				"MLDSA65Response",
 				"MLKEM768Response",
 				"NodeMutationRequest",
+				"NodeGroupAssignment",
 				"NodeView",
 				"NodeOverview",
 				"NodeMasterView",

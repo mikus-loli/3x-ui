@@ -56,6 +56,36 @@ describe('node metric availability', () => {
     const uptime = screen.getAllByRole('row')[1].querySelector('[data-label="Uptime"]');
     expect(uptime?.textContent).toBe('—');
   });
+
+  it('renders agent heartbeat metrics when no telemetry sample exists', () => {
+    const node = NodeRecordSchema.parse({
+      id: 1,
+      name: 'agent',
+      kind: 'agent',
+      status: 'online',
+      enable: true,
+      cpuPct: 12.5,
+      memPct: 55.5,
+      netUp: 1024,
+      netDown: 2048,
+      uptimeSecs: 3600,
+    });
+    renderWithProviders(
+      <NodeList
+        nodes={[node]}
+        onAddAgent={noop}
+        onEdit={noop}
+        onDelete={noop}
+        onToggleEnable={noop}
+        onRestart={noop}
+        onReenroll={noop}
+      />,
+    );
+    expect(screen.getByText('12.5%')).not.toBeNull();
+    expect(screen.getByText('55.5%')).not.toBeNull();
+    expect(screen.getByLabelText(/^download .*2\.00 KB\/s$/i)).not.toBeNull();
+    expect(screen.getByLabelText(/^upload .*1\.00 KB\/s$/i)).not.toBeNull();
+  });
 });
 
 describe('node network speed', () => {

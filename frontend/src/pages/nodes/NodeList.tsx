@@ -179,6 +179,8 @@ interface NodeRow {
   key: string | number;
   node: NodeRecord;
   telemetry?: NodeTelemetry;
+  heartbeatMetrics?: { cpuPct?: number; netUp?: number; netDown?: number; uptimeSecs?: number };
+  heartbeatMemPct?: number;
 }
 
 type StatusFields = Pick<NodeRecord, 'status' | 'xrayState' | 'enable'>;
@@ -266,11 +268,12 @@ function HealthStatus({
   );
 }
 
-function CpuCell({ sample }: { sample?: NodeTelemetry }) {
+function CpuCell({ sample, fallbackPct }: { sample?: NodeTelemetry; fallbackPct?: number }) {
   const { t } = useTranslation();
+  const pct = sample?.cpuPct ?? fallbackPct;
   return (
     <div className="node-cell-stack node-metric">
-      <bdi>{formatPct(sample?.cpuPct, sample?.cpuPct != null)}</bdi>
+      <bdi>{formatPct(pct, pct != null)}</bdi>
       {sample?.logicalCores != null && (
         <small>{t('pages.nodes.fleet.logicalCores', { cores: sample.logicalCores })}</small>
       )}
@@ -278,11 +281,13 @@ function CpuCell({ sample }: { sample?: NodeTelemetry }) {
   );
 }
 
-function MemoryCell({ sample }: { sample?: NodeTelemetry }) {
+function MemoryCell({ sample, fallbackPct }: { sample?: NodeTelemetry; fallbackPct?: number }) {
   const { i18n } = useTranslation();
   const total = sample?.memTotalBytes;
   const used = sample?.memUsedBytes;
-  if (used == null || total == null || total <= 0 || used > total) return '—';
+  if (used == null || total == null || total <= 0 || used > total) {
+    return fallbackPct != null ? <bdi>{formatPct(fallbackPct)}</bdi> : '—';
+  }
   const memorySize = (value: number) => {
     if (total < SizeFormatter.ONE_GB) return SizeFormatter.sizeFormat(value);
     const useTB = total >= SizeFormatter.ONE_TB;
@@ -399,6 +404,19 @@ export default function NodeList({
         key: node.id,
         node,
         telemetry: liveTelemetry(node, now, nodesUpdatedAt),
+        heartbeatMetrics:
+          node.kind === 'agent' && node.enable !== false && node.status === 'online'
+            ? {
+                cpuPct: node.cpuPct ?? undefined,
+                netUp: node.netUp ?? undefined,
+                netDown: node.netDown ?? undefined,
+                uptimeSecs: node.uptimeSecs ?? undefined,
+              }
+            : undefined,
+        heartbeatMemPct:
+          node.kind === 'agent' && node.enable !== false && node.status === 'online'
+            ? (node.memPct ?? undefined)
+            : undefined,
       }));
   }, [nodes, nodesUpdatedAt, now, search, filter, activeGroupFilter]);
 
@@ -544,13 +562,29 @@ export default function NodeList({
         key: 'cpu',
         title: t('pages.nodes.cpu'),
         onCell: labelled(t('pages.nodes.cpu')),
-        render: (_value, row) => <CpuCell sample={row.telemetry} />,
+        render: (_value, row) => (
+          <CpuCell
+            sample={row.telemetry}
+            fallbackPct={
+              row.node.unavailableMetrics?.includes('cpu')
+                ? undefined
+                : (row.telemetry?.cpuPct ?? row.heartbeatMetrics?.cpuPct)
+            }
+          />
+        ),
       },
       {
         key: 'memory',
         title: t('pages.nodes.mem'),
         onCell: labelled(t('pages.nodes.mem')),
-        render: (_value, row) => <MemoryCell sample={row.telemetry} />,
+        render: (_value, row) => (
+          <MemoryCell
+            sample={row.telemetry}
+            fallbackPct={
+              row.node.unavailableMetrics?.includes('mem') ? undefined : row.heartbeatMemPct
+            }
+          />
+        ),
       },
       {
         key: 'traffic',
@@ -558,7 +592,19 @@ export default function NodeList({
         onHeaderCell: () => ({ title: t('pages.nodes.networkSpeed') }),
         onCell: labelled(t('pages.inbounds.traffic')),
         render: (_value, row) => (
-          <NetworkSpeedValues up={row.telemetry?.netUp} down={row.telemetry?.netDown} uploadFirst />
+          <NetworkSpeedValues
+            up={
+              row.node.unavailableMetrics?.includes('netUp')
+                ? undefined
+                : (row.telemetry?.netUp ?? row.heartbeatMetrics?.netUp)
+            }
+            down={
+              row.node.unavailableMetrics?.includes('netDown')
+                ? undefined
+                : (row.telemetry?.netDown ?? row.heartbeatMetrics?.netDown)
+            }
+            uploadFirst
+          />
         ),
       },
       {
@@ -586,8 +632,9 @@ export default function NodeList({
         render: (_value, row) => (
           <bdi>
             {formatUptime(
-              row.telemetry?.uptimeSecs,
-              row.telemetry?.uptimeSecs != null && !row.node.unavailableMetrics?.includes('uptime'),
+              row.telemetry?.uptimeSecs ?? row.heartbeatMetrics?.uptimeSecs,
+              (row.telemetry?.uptimeSecs ?? row.heartbeatMetrics?.uptimeSecs) != null &&
+                !row.node.unavailableMetrics?.includes('uptime'),
             )}
           </bdi>
         ),

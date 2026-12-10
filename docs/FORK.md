@@ -5,7 +5,9 @@
 **v3.12.0**（见 `internal/config/version`），面向自用部署，不发布通用发行版。
 
 - 许可证：[GPL-3.0](../LICENSE)，上游版权与署名不变。
-- 范围：仅前端默认语言与赞助位展示定制；后端、API、协议、数据库结构未改。
+- 范围：品牌与主题、登录/客户端/节点/备份/日志等页面与少量后端接口、
+  i18n 文案；xray 协议实现与订阅协议未改。数据库新增节点分组与排序两列，
+  启动时自动迁移（见下）。
 
 ## 分支策略
 
@@ -21,15 +23,22 @@
 
 ## 相对上游的改动
 
-截至 `d0185e8`，`custom/spike` 比 `upstream/main` 多 3 个提交、4 处改动：
+截至 `2011b11`，`custom/spike` 相对 `upstream/main`（`af2f243`）为
+**34 个提交、125 个文件**（+10172 / −2452）。按主题归纳：
 
-1. **控制台默认简体中文**（`d0185e8`）：`LanguageManager.getLanguage('panel')`
-   在没有语言 cookie 时直接写入并返回 `zh-CN`，不再跟随浏览器语言；用户仍可在界面切换。
-2. **订阅页语言回退**（`cafadb3`）：订阅页没有独立语言 cookie 时沿用控制面语言；
-   浏览器语言不受支持时回退 `zh-CN`（上游为 `en-US`）。
-3. **隐藏赞助位**（`cafadb3`）：`sponsorsForSlot()` 对 `dashboard`/`login` 槽位返回空，
-   控制台和登录页不展示赞助卡；独立赞助页（`page` 槽位）保留。
-4. **分支标记**（`da88dfc`）：新增 `docs/xpanel-custom-branch.md`，说明分支用途与同步策略。
+1. **品牌与主题**：默认简体中文、订阅页语言回退 `zh-CN`、隐藏控制台/登录页赞助位；
+   xpanel 品牌（登录页、侧栏、图标、manifest）、深/浅色主题、移动端适配。
+2. **登录页**：玻璃卡片样式（明/暗/跟随系统），保留错误提示与副标题样式。
+3. **客户端页**：≤768px 客户表改三行卡片（可展开、偏好记忆）；每行二维码；
+   批量「导出分享链接」；批量附加/分组等操作沿用上游接口。
+4. **节点页**：节点分组（`node.group_name`，`POST /panel/api/nodes/groups` 批量设置）、
+   手动排序（`node.sort_index`，`POST /panel/api/nodes/:id/move`）、
+   测速历史（`GET /panel/api/nodes/probeHistory/:id`，每节点内存保留最近 100 条）。
+5. **备份页**：自动备份策略与立即备份/下载/删除；服务端 `internal/web/service/backup.go`。
+6. **日志页**：关键字高亮/级别筛选/仅错误/行数选择/匹配计数。
+7. **i18n**：14 种语言的 key 与 `en-US` 对齐。
+8. **数据库迁移**：`node` 表新增 `group_name`、`sort_index`；启动时 AutoMigrate，
+   `group_name` 另有显式补列逻辑（`internal/database/db.go`）。
 
 ## 本地构建
 
@@ -86,7 +95,8 @@ systemctl start x-ui
 - 升级前备份：`cp -a /etc/x-ui /etc/x-ui.bak-$(date +%F)`
   （含 `x-ui.db`、证书配置、token 密钥等）。
 - 回滚：停服务，恢复旧二进制与对应日期的 `/etc/x-ui` 备份，再启动。
-- 本分支相对上游没有数据库迁移；若跨上游版本回滚，必须连同备份的数据库一起回滚。
+- 本分支 `node` 表新增 `group_name`、`sort_index` 两列，启动时自动迁移（旧行取默认值）；
+  回滚到不含这两列的版本无需清理，回滚到上游更早的结构时仍建议连同数据库备份一起回滚。
 
 **不要使用面板内的“更新”按钮，也不要运行上游的 `install.sh` / `update.sh`**：
 它们会从上游发布页下载并覆盖 `/usr/local/x-ui/x-ui`，把本分支替换成官方版本。
@@ -105,7 +115,7 @@ git merge upstream/main
 git push fork custom/spike
 ```
 
-同步后至少重新执行前端构建，并确认“默认简体中文”和“隐藏赞助位”两处改动没有被上游覆盖。
+同步后至少重新执行前端构建，并抽查品牌/登录/客户端/节点分组/测速历史等页面没有被上游覆盖。
 
 ## 已知限制
 
@@ -115,6 +125,7 @@ git push fork custom/spike
   二进制，需使用 `docker buildx` 或上游 CI。
 - 面板内更新与上游安装脚本会覆盖定制，见“部署与回滚”。
 - `docs/` 是上游的 Next.js / Fumadocs 文档站，本文件是仓库说明，不会发布到 docs.sanaei.dev。
-- 未验证上游全部 CI 场景（PostgreSQL、node-e2e、xray-e2e 等）；本次改动仅涉及前端，
-  未新增自动化测试。
+- 未验证上游全部 CI 场景（PostgreSQL、node-e2e、xray-e2e 等）；本地新增 Go 单测覆盖
+  节点分组/排序/测速历史/备份，前端有 vitest 用例，但只在本机跑过 `go test`、
+  `vitest`、`tsc`、`eslint`，未在 CI 复现。
 - 上游赞助内容的数据仍随代码保留，仅控制台和登录页不渲染。

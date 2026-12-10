@@ -1451,6 +1451,26 @@
         "save": "Grup adını kaydet",
         "assign": "Assign group",
         "assignHint": "Set a group for the {count} selected node(s). Leave empty to ungroup."
+      },
+      "addAgentNode": "Agent Düğümü Ekle",
+      "editAgentNode": "Agent Düğümünü Düzenle",
+      "remarkPlaceholder": "İsteğe bağlı not",
+      "agentFormIntro": "Agent'lar düğüm makinesinde çalışan hafif süreçlerdir; heartbeat, trafik ve Xray istatistiklerini bu panele gönderir, orada tam panel kurulu değildir.",
+      "agentTokenOnce": "Kayıt belirteci yalnızca düğüm oluşturulduktan sonra bir kez gösterilir. Agent'ı süresi dolmadan kurun.",
+      "agentReenroll": "Kayıt belirtecini yeniden ver",
+      "agentReenrollConfirm": "Kayıt belirteci yeniden verilsin mi? Mevcut belirteç hemen geçersiz olur.",
+      "agentEnroll": {
+        "title": "Agent Düğümü Kaydet",
+        "intro": "Bu yapılandırmayı düğüme kaydedip agent'ı başlatın. Belirteç bir kez kullanılır, ardından agent kendi kimlik bilgisini kullanır.",
+        "server": "Sunucu",
+        "expires": "Belirteç sona erme",
+        "dataDir": "Veri dizini",
+        "config": "Yapılandırma dosyası ({path})",
+        "copyConfig": "Yapılandırmayı kopyala",
+        "command": "Başlatma komutu",
+        "copyCommand": "Komutu kopyala",
+        "tokenOnce": "Bu belirteç tek kullanımlıktır ve süresi dolabilir. Agent zamanında kaydolmazsa düğüm satırından yeniden belirteç verin.",
+        "copied": "Kopyalandı"
       }
     },
     "settings": {

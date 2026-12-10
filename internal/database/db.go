@@ -89,6 +89,7 @@ func allModels() []any {
 		&model.HostTombstone{},
 		&model.NodeClientTraffic{},
 		&model.NodeClientIp{},
+		&model.AgentCommand{},
 		&model.ClientGlobalTraffic{},
 		&model.NodePendingReset{},
 		&model.NodePendingClientDelete{},
@@ -172,6 +173,19 @@ func migrateNodeSortIndexColumn(tx *gorm.DB) error {
 	return migrator.AddColumn(&model.Node{}, "SortIndex")
 }
 
+func migrateNodeKindColumn(tx *gorm.DB) error {
+	migrator := tx.Migrator()
+	if !migrator.HasTable(&model.Node{}) {
+		return nil
+	}
+	if !migrator.HasColumn(&model.Node{}, "kind") {
+		if err := migrator.AddColumn(&model.Node{}, "Kind"); err != nil {
+			return err
+		}
+	}
+	return tx.Exec("UPDATE nodes SET kind = ? WHERE kind IS NULL OR kind = ''", model.NodeKindPanel).Error
+}
+
 func migrateClientKeepAliveRangeColumn() error {
 	migrator := db.Migrator()
 	if !migrator.HasTable(&model.ClientRecord{}) || migrator.HasColumn(&model.ClientRecord{}, "wg_keep_alive_range") {
@@ -249,6 +263,9 @@ func initModels() error {
 		return err
 	}
 	if err := migrateNodeSortIndexColumn(db); err != nil {
+		return err
+	}
+	if err := migrateNodeKindColumn(db); err != nil {
 		return err
 	}
 	models := allModels()

@@ -1578,6 +1578,26 @@
         "save": "Save group name",
         "assign": "Assign group",
         "assignHint": "Set a group for the {count} selected node(s). Leave empty to ungroup."
+      },
+      "addAgentNode": "Add Agent Node",
+      "editAgentNode": "Edit Agent Node",
+      "remarkPlaceholder": "Optional note",
+      "agentFormIntro": "Agents are lightweight processes on the node machine. They push heartbeats, traffic and Xray stats to this panel; no full panel is installed there.",
+      "agentTokenOnce": "The enrollment token is shown only once, right after the node is created. Install the agent before it expires.",
+      "agentReenroll": "Reissue enrollment token",
+      "agentReenrollConfirm": "Reissue the enrollment token? The current token stops working immediately.",
+      "agentEnroll": {
+        "title": "Enroll Agent Node",
+        "intro": "Save this config on the node and start the agent. It uses the token once, then switches to its own credential.",
+        "server": "Server",
+        "expires": "Token expires",
+        "dataDir": "Data directory",
+        "config": "Config file ({path})",
+        "copyConfig": "Copy config",
+        "command": "Start command",
+        "copyCommand": "Copy command",
+        "tokenOnce": "This token is single-use and expires. If the agent has not enrolled in time, reissue a token from the node row.",
+        "copied": "Copied"
       }
     },
     "settings": {

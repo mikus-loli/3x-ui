@@ -145,6 +145,12 @@ func (j *NodeTrafficSyncJob) Run() {
 		return
 	}
 	j.inboundService.RetainSyncedNodeOnlineClients(nodes)
+	peers := make([]*model.Node, 0, len(nodes))
+	for _, node := range nodes {
+		if !node.IsAgent() {
+			peers = append(peers, node)
+		}
+	}
 
 	present := make(map[int]*model.Node, len(nodes))
 	for _, node := range nodes {
@@ -205,10 +211,10 @@ func (j *NodeTrafficSyncJob) Run() {
 	}
 
 	now := time.Now()
-	j.dispatchConfig(mgr, nodes, now)
-	for remaining := len(nodes); remaining > 0 && j.inFlight < nodeTrafficSyncConcurrency; remaining-- {
-		j.nextNode %= len(nodes)
-		node := nodes[j.nextNode]
+	j.dispatchConfig(mgr, peers, now)
+	for remaining := len(peers); remaining > 0 && j.inFlight < nodeTrafficSyncConcurrency; remaining-- {
+		j.nextNode %= len(peers)
+		node := peers[j.nextNode]
 		j.nextNode++
 		if !node.Enable || node.Status != "online" {
 			continue

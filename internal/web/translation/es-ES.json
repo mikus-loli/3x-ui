@@ -1451,6 +1451,26 @@
         "save": "Guardar nombre del grupo",
         "assign": "Assign group",
         "assignHint": "Set a group for the {count} selected node(s). Leave empty to ungroup."
+      },
+      "addAgentNode": "Añadir nodo Agent",
+      "editAgentNode": "Editar nodo Agent",
+      "remarkPlaceholder": "Nota opcional",
+      "agentFormIntro": "Los agentes son procesos ligeros en el nodo que envían latidos, tráfico y estadísticas de Xray a este panel; no se instala un panel completo allí.",
+      "agentTokenOnce": "El token de registro se muestra solo una vez, al crear el nodo. Instala el agente antes de que caduque.",
+      "agentReenroll": "Reemitir token de registro",
+      "agentReenrollConfirm": "¿Reemitir el token de registro? El token actual dejará de funcionar de inmediato.",
+      "agentEnroll": {
+        "title": "Registrar nodo Agent",
+        "intro": "Guarda esta configuración en el nodo e inicia el agente. Usa el token una vez y luego cambia a su propia credencial.",
+        "server": "Servidor",
+        "expires": "Caducidad del token",
+        "dataDir": "Directorio de datos",
+        "config": "Archivo de configuración ({path})",
+        "copyConfig": "Copiar configuración",
+        "command": "Comando de inicio",
+        "copyCommand": "Copiar comando",
+        "tokenOnce": "Este token es de un solo uso y caduca. Si el agente no se registró a tiempo, reemite un token desde la fila del nodo.",
+        "copied": "Copiado"
       }
     },
     "settings": {

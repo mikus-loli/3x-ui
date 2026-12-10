@@ -1451,6 +1451,26 @@
         "save": "ذخیره نام گروه",
         "assign": "Assign group",
         "assignHint": "Set a group for the {count} selected node(s). Leave empty to ungroup."
+      },
+      "addAgentNode": "افزودن گره Agent",
+      "editAgentNode": "ویرایش گره Agent",
+      "remarkPlaceholder": "یادداشت اختیاری",
+      "agentFormIntro": "Agent فرایندی سبک روی ماشین گره است که ضربان، ترافیک و آمار Xray را به این پنل می‌فرستد؛ پنل کامل روی آن نصب نمی‌شود.",
+      "agentTokenOnce": "توکن ثبت فقط یک بار پس از ساخت گره نمایش داده می‌شود. Agent را پیش از انقضا نصب کنید.",
+      "agentReenroll": "صدور مجدد توکن ثبت",
+      "agentReenrollConfirm": "توکن ثبت‌نام دوباره صادر شود؟ توکن فعلی فوراً باطل می‌شود.",
+      "agentEnroll": {
+        "title": "ثبت گره Agent",
+        "intro": "این پیکربندی را روی گره ذخیره و Agent را اجرا کنید. توکن فقط یک بار استفاده می‌شود و سپس Agent از اعتبارنامه خودش استفاده می‌کند.",
+        "server": "سرور",
+        "expires": "انقضای توکن",
+        "dataDir": "پوشه داده",
+        "config": "فایل پیکربندی ({path})",
+        "copyConfig": "کپی پیکربندی",
+        "command": "فرمان اجرا",
+        "copyCommand": "کپی فرمان",
+        "tokenOnce": "این توکن یک‌بارمصرف است و منقضی می‌شود. اگر Agent به‌موقع ثبت‌نام نکرد، از سطر گره توکن را دوباره صادر کنید.",
+        "copied": "کپی شد"
       }
     },
     "settings": {

@@ -1,0 +1,37 @@
+.agent-node-intro {
+  margin-top: 0;
+}
+
+.agent-enroll-meta {
+  margin-bottom: 12px;
+}
+
+.agent-enroll-block {
+  margin-top: 12px;
+}
+
+.agent-enroll-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.agent-enroll-code {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--ant-color-fill-quaternary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 240px;
+  overflow: auto;
+}
+
+.agent-enroll-once {
+  margin-top: 12px;
+}

@@ -1460,6 +1460,12 @@ export const EXAMPLES: Record<string, unknown> = {
   "Node": {
     "activeCount": 23,
     "address": "node1.example.com",
+    "agentArch": "",
+    "agentEnrollExpiresAt": 0,
+    "agentEnrolledAt": 0,
+    "agentOs": "",
+    "agentRevision": "",
+    "agentVersion": "",
     "allowPrivateAddress": false,
     "basePath": "/",
     "clientCount": 27,
@@ -1478,6 +1484,7 @@ export const EXAMPLES: Record<string, unknown> = {
     "inboundTags": [
       ""
     ],
+    "kind": "panel",
     "lastError": "",
     "lastHeartbeat": 1700000000,
     "latencyMs": 42,
@@ -1692,6 +1699,11 @@ export const EXAMPLES: Record<string, unknown> = {
   "NodeView": {
     "activeCount": 20,
     "address": "node.example.com",
+    "agentArch": "amd64",
+    "agentEnrollExpiresAt": 1700000000,
+    "agentEnrolledAt": 1700000000,
+    "agentOs": "linux",
+    "agentVersion": "0.1.0",
     "allowPrivateAddress": false,
     "basePath": "/",
     "clientCount": 25,
@@ -1712,6 +1724,7 @@ export const EXAMPLES: Record<string, unknown> = {
     "inboundTags": [
       "in-443-tcp"
     ],
+    "kind": "panel",
     "lastError": "",
     "lastHeartbeat": 1700000000,
     "latencyMs": 42,

@@ -31,6 +31,21 @@ func (s *InboundService) AddTraffic(inboundTraffics []*xray.Traffic, clientTraff
 	})
 }
 
+// AddAgentTraffic accounts one sample reported by an agent node. Inbound rows
+// are matched by tag and owning node; client rows stay email-keyed like local
+// traffic because that is the shared accounting identity.
+func (s *InboundService) AddAgentTraffic(nodeID int, inboundTraffics []*xray.Traffic, clientTraffics []*xray.ClientTraffic) (bool, bool, error) {
+	if nodeID <= 0 {
+		return false, false, errors.New("invalid node id")
+	}
+	return s.addTraffic(func(tx *gorm.DB) error {
+		if err := s.addAgentInboundTraffic(tx, nodeID, inboundTraffics); err != nil {
+			return err
+		}
+		return s.addClientTraffic(tx, clientTraffics)
+	})
+}
+
 func (s *InboundService) addTraffic(account func(*gorm.DB) error) (needRestart bool, clientsDisabled bool, err error) {
 	var remotePlans []trafficInboundUpdatePlan
 	var remoteTurns []*nodeConfigTurn
@@ -162,6 +177,22 @@ func (s *InboundService) addInboundTraffic(tx *gorm.DB, traffics []*xray.Traffic
 			if err != nil {
 				return err
 			}
+		}
+	}
+	return nil
+}
+
+func (s *InboundService) addAgentInboundTraffic(tx *gorm.DB, nodeID int, traffics []*xray.Traffic) error {
+	for _, traffic := range traffics {
+		if !traffic.IsInbound {
+			continue
+		}
+		if err := tx.Model(&model.Inbound{}).Where("tag = ? AND node_id = ?", traffic.Tag, nodeID).
+			Updates(map[string]any{
+				"up":   gorm.Expr(database.ClampedAddExpr("up"), traffic.Up),
+				"down": gorm.Expr(database.ClampedAddExpr("down"), traffic.Down),
+			}).Error; err != nil {
+			return err
 		}
 	}
 	return nil

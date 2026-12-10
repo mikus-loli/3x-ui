@@ -21,12 +21,16 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useNodeOverviewQuery } from '@/api/queries/useNodesQuery';
 import type { NodeRecord } from '@/api/queries/useNodesQuery';
 import { useNodeMutations, type NodeMoveDirection } from '@/api/queries/useNodeMutations';
+import { useAgentNodeMutations } from '@/api/queries/useAgentNodeMutations';
 import AppSidebar from '@/layouts/AppSidebar';
 import NodeList from './NodeList';
 import NodeSummary from './NodeSummary';
 import NodeFormModal from './NodeFormModal';
+import AgentNodeModal from './AgentNodeModal';
+import AgentEnrollModal from './AgentEnrollModal';
 import { setMessageInstance } from '@/utils/messageBus';
 import { HttpUtil } from '@/utils';
+import type { AgentNodeCreated } from '@/schemas/node';
 import type { PanelUpdateInfo } from '../index/PanelUpdateModal';
 
 // Confirm-dialog body that lets the operator pick the stable or dev channel for
@@ -85,6 +89,7 @@ export default function NodesPage() {
     restart,
     move,
   } = useNodeMutations();
+  const { createAgent, updateAgent, issueAgentToken } = useAgentNodeMutations();
 
   const { data: latestVersion = '' } = useQuery({
     queryKey: ['server', 'panelUpdateInfo'],
@@ -98,6 +103,9 @@ export default function NodesPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [formMode, setFormMode] = useState<'add' | 'edit'>('add');
   const [formNode, setFormNode] = useState<NodeRecord | null>(null);
+  const [agentFormOpen, setAgentFormOpen] = useState(false);
+  const [agentFormNode, setAgentFormNode] = useState<NodeRecord | null>(null);
+  const [enroll, setEnroll] = useState<AgentNodeCreated | null>(null);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [restartingIds, setRestartingIds] = useState<ReadonlySet<number>>(new Set());
   const restartLocks = useRef(new Set<number>());
@@ -153,10 +161,30 @@ export default function NodesPage() {
   }, []);
 
   const onEdit = useCallback((node: NodeRecord) => {
+    if (node.kind === 'agent') {
+      setAgentFormNode({ ...node });
+      setAgentFormOpen(true);
+      return;
+    }
     setFormMode('edit');
     setFormNode({ ...node });
     setFormOpen(true);
   }, []);
+
+  const onAddAgent = useCallback(() => {
+    setAgentFormNode(null);
+    setAgentFormOpen(true);
+  }, []);
+
+  const onReenroll = useCallback(
+    async (node: NodeRecord) => {
+      const msg = await issueAgentToken(node.id);
+      if (msg?.success && msg.obj) {
+        setEnroll({ node, token: msg.obj.token, expiresAt: msg.obj.expiresAt });
+      }
+    },
+    [issueAgentToken],
+  );
 
   const onSave = useCallback(
     async (payload: Partial<NodeRecord>) => {
@@ -340,7 +368,10 @@ export default function NodesPage() {
 
   const onUpdateSelected = useCallback(() => {
     const eligible = nodes
-      .filter((n) => selectedIds.includes(n.id) && n.enable && n.status === 'online')
+      .filter(
+        (n) =>
+          n.kind !== 'agent' && selectedIds.includes(n.id) && n.enable && n.status === 'online',
+      )
       .map((n) => n.id);
     if (eligible.length === 0) {
       messageApi.warning(t('pages.nodes.toasts.updateNoneEligible'));
@@ -414,6 +445,7 @@ export default function NodesPage() {
                         selectedIds={selectedIds}
                         onSelectionChange={setSelectedIds}
                         onAdd={onAdd}
+                        onAddAgent={onAddAgent}
                         onMtls={() => setMtlsOpen(true)}
                         onEdit={onEdit}
                         onDelete={onDelete}
@@ -422,6 +454,7 @@ export default function NodesPage() {
                         onUpdateNode={onUpdateNode}
                         onUpdateSelected={onUpdateSelected}
                         onRestart={onRestart}
+                        onReenroll={onReenroll}
                         restartingIds={restartingIds}
                         onMove={onMove}
                         movingNode={movingNode}
@@ -445,6 +478,24 @@ export default function NodesPage() {
           groupOptions={groupOptions}
           save={onSave}
           onOpenChange={setFormOpen}
+        />
+
+        <AgentNodeModal
+          open={agentFormOpen}
+          node={agentFormNode}
+          groupOptions={groupOptions}
+          create={createAgent}
+          update={updateAgent}
+          onCreated={setEnroll}
+          onOpenChange={setAgentFormOpen}
+        />
+
+        <AgentEnrollModal
+          open={enroll !== null}
+          nodeName={enroll?.node.name}
+          token={enroll?.token ?? ''}
+          expiresAt={enroll?.expiresAt ?? 0}
+          onClose={() => setEnroll(null)}
         />
 
         <Modal

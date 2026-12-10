@@ -60,6 +60,13 @@ export const NodeRecordSchema = z
     guid: z.string().optional(),
     parentGuid: z.string().optional(),
     transitive: z.boolean().optional(),
+    // "panel" (default) or "agent": agents are push-only and expose no panel API.
+    kind: z.enum(['panel', 'agent']).optional(),
+    agentVersion: z.string().optional(),
+    agentOs: z.string().optional(),
+    agentArch: z.string().optional(),
+    agentEnrolledAt: z.number().optional(),
+    agentEnrollExpiresAt: z.number().optional(),
   })
   .loose();
 
@@ -82,6 +89,27 @@ export const ProbeResultSchema = z
     xrayError: z.string().optional(),
   })
   .loose();
+
+export const AgentNodeSchema = z
+  .object({
+    node: NodeRecordSchema,
+    token: z.string(),
+    expiresAt: z.number(),
+  })
+  .loose();
+
+export const AgentTokenSchema = z
+  .object({
+    token: z.string(),
+    expiresAt: z.number(),
+  })
+  .loose();
+
+export const AgentNodeFormSchema = z.object({
+  name: z.string().trim().min(1, 'pages.nodes.toasts.fillRequired'),
+  remark: z.string().optional().default(''),
+  groupName: z.string().trim().max(64, 'pages.nodes.groups.tooLong').optional().default(''),
+});
 
 export const NodeFormSchema = z
   .object({
@@ -123,3 +151,6 @@ export const NodeFormSchema = z
 export type NodeRecord = z.infer<typeof NodeRecordSchema>;
 export type ProbeResult = z.infer<typeof ProbeResultSchema>;
 export type NodeFormValues = z.infer<typeof NodeFormSchema>;
+export type AgentNodeFormValues = z.infer<typeof AgentNodeFormSchema>;
+export type AgentNodeCreated = z.infer<typeof AgentNodeSchema>;
+export type AgentToken = z.infer<typeof AgentTokenSchema>;

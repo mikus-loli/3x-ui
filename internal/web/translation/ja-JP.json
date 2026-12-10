@@ -1451,6 +1451,26 @@
         "save": "グループ名を保存",
         "assign": "Assign group",
         "assignHint": "Set a group for the {count} selected node(s). Leave empty to ungroup."
+      },
+      "addAgentNode": "Agent ノードを追加",
+      "editAgentNode": "Agent ノードを編集",
+      "remarkPlaceholder": "任意のメモ",
+      "agentFormIntro": "Agent はノード上で動く軽量プロセスで、ハートビート・通信量・Xray 統計をパネルへ送信します。完全なパネルはインストールされません。",
+      "agentTokenOnce": "登録トークンはノード作成直後に一度だけ表示されます。有効期限前に Agent を導入してください。",
+      "agentReenroll": "登録トークンを再発行",
+      "agentReenrollConfirm": "登録トークンを再発行しますか？現在のトークンは直ちに無効になります。",
+      "agentEnroll": {
+        "title": "Agent ノードを登録",
+        "intro": "設定をノードに保存して Agent を起動します。トークンは一度だけ使用され、その後は自身の認証情報に切り替わります。",
+        "server": "サーバー",
+        "expires": "トークンの有効期限",
+        "dataDir": "データディレクトリ",
+        "config": "設定ファイル（{path}）",
+        "copyConfig": "設定をコピー",
+        "command": "起動コマンド",
+        "copyCommand": "コマンドをコピー",
+        "tokenOnce": "このトークンは一回限りで有効期限があります。Agent が期限内に登録しない場合はノード行から再発行してください。",
+        "copied": "コピーしました"
       }
     },
     "settings": {

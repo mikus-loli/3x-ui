@@ -365,7 +365,6 @@ func (s *NodeService) SetNodeGroups(req *NodeGroupAssignment) error {
 
 func (s *NodeService) normalize(n *model.Node) error {
 	n.Name = strings.TrimSpace(n.Name)
-	n.ApiToken = strings.TrimSpace(n.ApiToken)
 	group, err := normalizeNodeGroupName(n.GroupName)
 	if err != nil {
 		return err
@@ -374,6 +373,21 @@ func (s *NodeService) normalize(n *model.Node) error {
 	if n.Name == "" {
 		return common.NewError("node name is required")
 	}
+	if n.IsAgent() {
+		n.Kind = model.NodeKindAgent
+		n.Scheme = ""
+		n.Address = ""
+		n.Port = 0
+		n.BasePath = ""
+		n.ApiToken = ""
+		n.TlsVerifyMode = ""
+		n.PinnedCertSha256 = ""
+		n.InboundSyncMode = "all"
+		n.InboundTags = nil
+		return nil
+	}
+	n.Kind = model.NodeKindPanel
+	n.ApiToken = strings.TrimSpace(n.ApiToken)
 	addr, err := netsafe.NormalizeHost(n.Address)
 	if err != nil {
 		return common.NewError(err.Error())
@@ -435,6 +449,9 @@ func (s *NodeService) Create(n *model.Node) error {
 	if maxIndex > 0 {
 		n.SortIndex = maxIndex + 1
 	}
+	if n.IsAgent() {
+		return db.Create(n).Error
+	}
 	if !nodetoken.Enabled() {
 		return db.Create(n).Error
 	}
@@ -469,6 +486,89 @@ func (s *NodeService) CreateFromRequest(req *NodeMutationRequest) (*NodeView, er
 		return nil, err
 	}
 	return toNodeView(n), nil
+}
+
+// CreateAgentNode registers a push-only node and returns its one-time
+// enrollment token. The node row stays addressless until the agent enrolls.
+func (s *NodeService) CreateAgentNode(name, remark, groupName string) (*model.Node, string, error) {
+	token, err := newAgentEnrollToken()
+	if err != nil {
+		return nil, "", err
+	}
+	n := &model.Node{
+		Name:                 name,
+		Remark:               remark,
+		GroupName:            groupName,
+		Kind:                 model.NodeKindAgent,
+		Enable:               true,
+		Status:               "unknown",
+		InboundSyncMode:      "all",
+		AgentEnrollHash:      hashAgentCredential(token),
+		AgentEnrollExpiresAt: time.Now().Add(24 * time.Hour).Unix(),
+	}
+	if err := s.Create(n); err != nil {
+		return nil, "", err
+	}
+	return n, token, nil
+}
+
+// IssueAgentEnrollToken rotates the one-time enrollment token. The previously
+// enrolled agent keeps working with its existing secret until it re-enrolls.
+func (s *NodeService) IssueAgentEnrollToken(id int) (string, int64, error) {
+	n, err := s.GetById(id)
+	if err != nil {
+		return "", 0, err
+	}
+	if !n.IsAgent() {
+		return "", 0, common.NewError("node is not an agent node")
+	}
+	token, err := newAgentEnrollToken()
+	if err != nil {
+		return "", 0, err
+	}
+	expiresAt := time.Now().Add(24 * time.Hour).Unix()
+	updates := map[string]any{
+		"agent_enroll_hash":       hashAgentCredential(token),
+		"agent_enroll_expires_at": expiresAt,
+	}
+	if err := database.GetDB().Model(&model.Node{}).Where("id = ?", id).Updates(updates).Error; err != nil {
+		return "", 0, err
+	}
+	return token, expiresAt, nil
+}
+
+// UpdateAgentMeta updates the fields an agent node exposes for editing; its
+// address and credentials are owned by the enrollment/sync protocol.
+func (s *NodeService) UpdateAgentMeta(id int, name, remark, groupName string, enable bool) error {
+	n, err := s.GetById(id)
+	if err != nil {
+		return err
+	}
+	if !n.IsAgent() {
+		return common.NewError("node is not an agent node")
+	}
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return common.NewError("node name is required")
+	}
+	group, err := normalizeNodeGroupName(groupName)
+	if err != nil {
+		return err
+	}
+	updates := map[string]any{
+		"name":       name,
+		"remark":     remark,
+		"group_name": group,
+		"enable":     enable,
+	}
+	if err := database.GetDB().Model(&model.Node{}).Where("id = ?", id).Updates(updates).Error; err != nil {
+		return err
+	}
+	if mgr := runtime.GetManager(); mgr != nil {
+		mgr.InvalidateNode(id)
+	}
+	invalidateNodeOnlinePolls(id)
+	return nil
 }
 
 // nodeSelectionGrew reports a save that starts managing inbounds the panel has
@@ -864,6 +964,9 @@ func (s *NodeService) Delete(id int) error {
 			return err
 		}
 		if err := tx.Where("node_id = ?", id).Delete(&model.NodePendingClientDelete{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("node_id = ?", id).Delete(&model.AgentCommand{}).Error; err != nil {
 			return err
 		}
 		guids := []string{synthNodeGuid(id)}

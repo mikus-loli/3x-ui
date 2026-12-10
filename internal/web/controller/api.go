@@ -276,6 +276,10 @@ func (a *APIController) initRouter(g *gin.RouterGroup, router http.Handler) {
 	api.POST(mcp.Path, a.requireMCPEnabled, mcpHandler)
 	// Clients probe GET for an event stream; the handler's 405 is the spec's "none here".
 	api.GET(mcp.Path, a.requireMCPEnabled, mcpHandler)
+
+	// Agent protocol: push-only nodes authenticate with an enrollment secret,
+	// not panel credentials, so it lives outside /panel/api.
+	NewAgentController(g.Group("/agent-api"))
 }
 
 // BackuptoTgbot sends a backup of the panel data to Telegram bot admins.

@@ -5266,6 +5266,26 @@ export const SCHEMAS: Record<string, unknown> = {
         "example": "node1.example.com",
         "type": "string"
       },
+      "agentArch": {
+        "type": "string"
+      },
+      "agentEnrollExpiresAt": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "agentEnrolledAt": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "agentOs": {
+        "type": "string"
+      },
+      "agentRevision": {
+        "type": "string"
+      },
+      "agentVersion": {
+        "type": "string"
+      },
       "allowPrivateAddress": {
         "type": "boolean"
       },
@@ -5333,6 +5353,11 @@ export const SCHEMAS: Record<string, unknown> = {
           "type": "string"
         },
         "type": "array"
+      },
+      "kind": {
+        "description": "Kind is \"panel\" for the stock HTTP-panel node or \"agent\" for a push-only\nx-ui-agent. Legacy rows read as panel.",
+        "example": "panel",
+        "type": "string"
       },
       "lastError": {
         "type": "string"
@@ -5483,6 +5508,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "inboundCount",
       "inboundSyncMode",
       "inboundTags",
+      "kind",
       "lastError",
       "lastHeartbeat",
       "latencyMs",
@@ -6087,6 +6113,28 @@ export const SCHEMAS: Record<string, unknown> = {
         "example": "node.example.com",
         "type": "string"
       },
+      "agentArch": {
+        "example": "amd64",
+        "type": "string"
+      },
+      "agentEnrollExpiresAt": {
+        "example": 1700000000,
+        "format": "int64",
+        "type": "integer"
+      },
+      "agentEnrolledAt": {
+        "example": 1700000000,
+        "format": "int64",
+        "type": "integer"
+      },
+      "agentOs": {
+        "example": "linux",
+        "type": "string"
+      },
+      "agentVersion": {
+        "example": "0.1.0",
+        "type": "string"
+      },
       "allowPrivateAddress": {
         "example": false,
         "type": "boolean"
@@ -6167,6 +6215,10 @@ export const SCHEMAS: Record<string, unknown> = {
           "type": "string"
         },
         "type": "array"
+      },
+      "kind": {
+        "example": "panel",
+        "type": "string"
       },
       "lastError": {
         "type": "string"
@@ -6308,6 +6360,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "inboundCount",
       "inboundSyncMode",
       "inboundTags",
+      "kind",
       "lastError",
       "lastHeartbeat",
       "latencyMs",

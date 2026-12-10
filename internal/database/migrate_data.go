@@ -42,6 +42,7 @@ func migrationModels() []any {
 		&model.Setting{},
 		&model.HistoryOfSeeders{},
 		&model.Node{},
+		&model.AgentCommand{},
 		&model.ApiToken{},
 		&model.Inbound{},
 		&xray.ClientTraffic{},

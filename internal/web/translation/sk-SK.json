@@ -1578,6 +1578,26 @@
         "save": "Uložiť názov skupiny",
         "assign": "Assign group",
         "assignHint": "Set a group for the {count} selected node(s). Leave empty to ungroup."
+      },
+      "addAgentNode": "Pridať Agent uzol",
+      "editAgentNode": "Upraviť Agent uzol",
+      "remarkPlaceholder": "Voliteľná poznámka",
+      "agentFormIntro": "Agenti sú ľahké procesy na uzle, ktoré posielajú heartbeat, prevádzku a štatistiky Xray do tohto panelu; plný panel sa tam neinštaluje.",
+      "agentTokenOnce": "Registračný token sa zobrazí iba raz po vytvorení uzla. Nainštalujte agenta pred vypršaním.",
+      "agentReenroll": "Znovu vydať registračný token",
+      "agentReenrollConfirm": "Vydať registračný token znova? Aktuálny token okamžite prestane platiť.",
+      "agentEnroll": {
+        "title": "Zaregistrovať Agent uzol",
+        "intro": "Uložte túto konfiguráciu na uzol a spustite agenta. Token použije raz, potom prejde na vlastné prihlasovacie údaje.",
+        "server": "Server",
+        "expires": "Platnosť tokenu",
+        "dataDir": "Adresár údajov",
+        "config": "Konfiguračný súbor ({path})",
+        "copyConfig": "Kopírovať konfiguráciu",
+        "command": "Príkaz na spustenie",
+        "copyCommand": "Kopírovať príkaz",
+        "tokenOnce": "Token je jednorazový a vyprší. Ak sa agent nestihol zaregistrovať, znovu ho vydajte v riadku uzla.",
+        "copied": "Skopírované"
       }
     },
     "settings": {

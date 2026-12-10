@@ -19,6 +19,7 @@ type Manager struct {
 
 	mu             sync.RWMutex
 	remotes        map[int]*Remote
+	agents         map[int]*Agent
 	overrides      map[int]Runtime // test-only: forces RuntimeFor to return a stub
 	localOverride  Runtime         // test-only: forces RuntimeFor(nil) to return a stub
 	egressResolver NodeEgressResolver
@@ -28,6 +29,7 @@ func NewManager(localDeps LocalDeps) *Manager {
 	return &Manager{
 		local:   NewLocal(localDeps),
 		remotes: make(map[int]*Remote),
+		agents:  make(map[int]*Agent),
 	}
 }
 
@@ -91,11 +93,18 @@ func (m *Manager) RuntimeFor(nodeID *int) (Runtime, error) {
 		m.mu.RUnlock()
 		return rt, nil
 	}
+	if rt, ok := m.agents[*nodeID]; ok {
+		m.mu.RUnlock()
+		return rt, nil
+	}
 	m.mu.RUnlock()
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if rt, ok := m.remotes[*nodeID]; ok {
+		return rt, nil
+	}
+	if rt, ok := m.agents[*nodeID]; ok {
 		return rt, nil
 	}
 	n, err := loadNode(*nodeID)
@@ -104,6 +113,11 @@ func (m *Manager) RuntimeFor(nodeID *int) (Runtime, error) {
 	}
 	if !n.Enable {
 		return nil, errors.New("node " + n.Name + " is disabled")
+	}
+	if n.IsAgent() {
+		rt := NewAgent(n)
+		m.agents[*nodeID] = rt
+		return rt, nil
 	}
 	rt := NewRemote(n, m.egressResolver)
 	m.remotes[*nodeID] = rt
@@ -125,6 +139,9 @@ func (m *Manager) RemoteForVerified(node *model.Node, verify func() error) (*Rem
 func (m *Manager) remoteFor(node *model.Node, verify func() error) (*Remote, error) {
 	if node == nil {
 		return nil, errors.New("node is nil")
+	}
+	if node.IsAgent() {
+		return nil, errors.New("agent nodes are push-only and expose no panel API")
 	}
 	matches := func(rt *Remote) bool {
 		return sameRemoteIdentity(rt.node, node) && (verify == nil || rt.node.CreatedAt == node.CreatedAt)
@@ -223,6 +240,7 @@ func (m *Manager) InvalidateNode(nodeID int) {
 		rt.invalidateSnapshotIdentity()
 		delete(m.remotes, nodeID)
 	}
+	delete(m.agents, nodeID)
 	m.mu.Unlock()
 	nodeClientsMu.Lock()
 	dropNodeClients(nodeID, "")

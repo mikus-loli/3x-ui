@@ -1451,6 +1451,26 @@
         "save": "儲存分組名稱",
         "assign": "批次分組",
         "assignHint": "為選取的 {count} 個節點設定分組；留空表示取消分組。"
+      },
+      "addAgentNode": "新增 Agent 節點",
+      "editAgentNode": "編輯 Agent 節點",
+      "remarkPlaceholder": "選填備註",
+      "agentFormIntro": "Agent 是執行在節點機器上的輕量程序，只向面板推送心跳、流量與 Xray 統計，不安裝完整面板。",
+      "agentTokenOnce": "註冊權杖只在節點建立後顯示一次，請在過期前安裝並啟動 Agent。",
+      "agentReenroll": "重新簽發註冊權杖",
+      "agentReenrollConfirm": "重新簽發註冊權杖？目前權杖會立即失效。",
+      "agentEnroll": {
+        "title": "註冊 Agent 節點",
+        "intro": "將設定儲存到節點後啟動 Agent。Agent 僅使用該權杖一次，之後改用自身憑證。",
+        "server": "伺服器",
+        "expires": "權杖過期時間",
+        "dataDir": "資料目錄",
+        "config": "設定檔（{path}）",
+        "copyConfig": "複製設定",
+        "command": "啟動指令",
+        "copyCommand": "複製指令",
+        "tokenOnce": "權杖一次性使用且會過期。若 Agent 未及時註冊，可在節點列重新簽發。",
+        "copied": "已複製"
       }
     },
     "settings": {

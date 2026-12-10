@@ -1243,6 +1243,12 @@ export interface NewUUIDResponse {
 export interface Node {
   activeCount: number;
   address: string;
+  agentArch?: string;
+  agentEnrollExpiresAt?: number;
+  agentEnrolledAt?: number;
+  agentOs?: string;
+  agentRevision?: string;
+  agentVersion?: string;
   allowPrivateAddress: boolean;
   basePath: string;
   clientCount: number;
@@ -1259,6 +1265,7 @@ export interface Node {
   inboundCount: number;
   inboundSyncMode: string;
   inboundTags: string[];
+  kind: string;
   lastError: string;
   lastHeartbeat: number;
   latencyMs: number;
@@ -1415,6 +1422,11 @@ export interface NodeTrafficSnapshotV1 {
 export interface NodeView {
   activeCount: number;
   address: string;
+  agentArch?: string;
+  agentEnrollExpiresAt?: number;
+  agentEnrolledAt?: number;
+  agentOs?: string;
+  agentVersion?: string;
   allowPrivateAddress: boolean;
   basePath: string;
   clientCount: number;
@@ -1433,6 +1445,7 @@ export interface NodeView {
   inboundCount: number;
   inboundSyncMode: string;
   inboundTags: string[];
+  kind: string;
   lastError: string;
   lastHeartbeat: number;
   latencyMs: number;

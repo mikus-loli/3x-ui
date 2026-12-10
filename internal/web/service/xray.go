@@ -19,6 +19,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 	"github.com/mhsanaei/3x-ui/v3/internal/tuic"
+	"github.com/mhsanaei/3x-ui/v3/internal/util/common"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/json_util"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/maskcompat"
 	"github.com/mhsanaei/3x-ui/v3/internal/xray"
@@ -174,6 +175,31 @@ func RemoveIndex(s []any, index int) []any {
 
 // GetXrayConfig retrieves and builds the Xray configuration from settings and inbounds.
 func (s *XrayService) GetXrayConfig() (*xray.Config, error) {
+	return s.buildXrayConfig(nil)
+}
+
+// GetAgentConfig renders the configuration one agent node runs: the stock API
+// inbound plus that node's inbounds, without panel-local bridges.
+func (s *XrayService) GetAgentConfig(nodeID int) (*xray.Config, error) {
+	if nodeID <= 0 {
+		return nil, common.NewError("invalid node id")
+	}
+	cfg, err := s.buildXrayConfig(func(inbound *model.Inbound) bool {
+		if inbound.Tag == "api" {
+			return true
+		}
+		return inbound.NodeID != nil && *inbound.NodeID == nodeID
+	})
+	if err != nil {
+		return nil, err
+	}
+	// The metrics listener is the panel's own scrape target; an agent would
+	// bind the same loopback port when co-located and fail to start.
+	cfg.Metrics = nil
+	return cfg, nil
+}
+
+func (s *XrayService) buildXrayConfig(include func(*model.Inbound) bool) (*xray.Config, error) {
 	templateConfig, err := s.settingService.GetXrayConfigTemplate()
 	if err != nil {
 		return nil, err
@@ -211,7 +237,11 @@ func (s *XrayService) GetXrayConfig() (*xray.Config, error) {
 		if !inbound.Enable {
 			continue
 		}
-		if inbound.NodeID != nil {
+		if include != nil {
+			if !include(inbound) {
+				continue
+			}
+		} else if inbound.NodeID != nil {
 			continue
 		}
 		if inbound.Protocol == model.MTProto || inbound.Protocol == model.AmneziaWG || inbound.Protocol == model.TUIC {
@@ -447,17 +477,20 @@ func (s *XrayService) GetXrayConfig() (*xray.Config, error) {
 		}
 	}
 
+	localOnly := include == nil
 	// Route opted-in local mtproto inbounds through the core's router. Each one
 	// gets a loopback SOCKS bridge — tagged with the inbound's own tag so it is
 	// matchable in routing rules — that its mtg sidecar dials Telegram through.
 	// Done after the subscription merge so a selected subscription outbound (or
 	// balancer) is a valid rule target.
-	for i := range inbounds {
-		inbound := inbounds[i]
-		if inbound.Protocol != model.MTProto || !inbound.Enable || inbound.NodeID != nil {
-			continue
+	if localOnly {
+		for i := range inbounds {
+			inbound := inbounds[i]
+			if inbound.Protocol != model.MTProto || !inbound.Enable || inbound.NodeID != nil {
+				continue
+			}
+			injectMtprotoEgress(xrayConfig, inbound)
 		}
-		injectMtprotoEgress(xrayConfig, inbound)
 	}
 
 	// Every AmneziaWG inbound is embedded (internal/amneziawgnet: amneziawg-go
@@ -469,10 +502,12 @@ func (s *XrayService) GetXrayConfig() (*xray.Config, error) {
 	// hop. Whether it goes anywhere beyond Xray's default routing is up to
 	// whatever rules the admin adds through the stock Routing page, exactly
 	// like routing any other protocol.
-	injectAmneziawgnetSocks(xrayConfig, inbounds)
-	tuicInstances := configuredTuicInstances(inbounds)
-	if err := injectTuicRelay(xrayConfig, tuicInstances); err != nil {
-		return nil, err
+	if localOnly {
+		injectAmneziawgnetSocks(xrayConfig, inbounds)
+		tuicInstances := configuredTuicInstances(inbounds)
+		if err := injectTuicRelay(xrayConfig, tuicInstances); err != nil {
+			return nil, err
+		}
 	}
 
 	// Restores each opted-in peer's own distinct public IPv6 source identity
@@ -483,21 +518,25 @@ func (s *XrayService) GetXrayConfig() (*xray.Config, error) {
 	// aliasing that address onto the host (see v6alias.go) so the kernel
 	// lets Xray bind an egress socket to it at all; this call only builds
 	// the Xray-side outbound/routing-rule half.
-	injectAmneziawgV6Egress(xrayConfig, inbounds)
+	if localOnly {
+		injectAmneziawgV6Egress(xrayConfig, inbounds)
+	}
 
 	// Wire the panel's own HTTP traffic through the configured outbound, after
 	// the subscription merge so subscription outbound tags are valid targets.
-	if egressTag, err := s.settingService.GetPanelOutbound(); err != nil {
-		logger.Warning("read panelOutbound setting failed:", err)
-	} else if egressTag != "" {
-		injectPanelEgress(xrayConfig, egressTag)
-	}
+	if localOnly {
+		if egressTag, err := s.settingService.GetPanelOutbound(); err != nil {
+			logger.Warning("read panelOutbound setting failed:", err)
+		} else if egressTag != "" {
+			injectPanelEgress(xrayConfig, egressTag)
+		}
 
-	nodes, err := s.nodeService.ListOperational()
-	if err != nil {
-		logger.Warning("read nodes for egress injection failed:", err)
-	} else {
-		injectNodeEgresses(xrayConfig, nodes)
+		nodes, err := s.nodeService.ListOperational()
+		if err != nil {
+			logger.Warning("read nodes for egress injection failed:", err)
+		} else {
+			injectNodeEgresses(xrayConfig, nodes)
+		}
 	}
 
 	xrayConfig.RouterConfig = dropRefusedScript(xrayConfig.RouterConfig, "routing", routingScriptRefused)

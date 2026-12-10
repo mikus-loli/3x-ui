@@ -8,6 +8,7 @@ import {
   Descriptions,
   Dropdown,
   Input,
+  Popconfirm,
   Select,
   Switch,
   Table,
@@ -18,6 +19,7 @@ import type { BadgeProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   ApartmentOutlined,
+  ApiOutlined,
   AppstoreOutlined,
   ArrowDownOutlined,
   ArrowUpOutlined,
@@ -61,6 +63,7 @@ interface NodeListProps {
   selectedIds: number[];
   onSelectionChange: (ids: number[]) => void;
   onAdd: () => void;
+  onAddAgent?: () => void;
   onMtls: () => void;
   onEdit: (node: NodeRecord) => void;
   onDelete: (node: NodeRecord) => void;
@@ -69,6 +72,7 @@ interface NodeListProps {
   onUpdateNode: (node: NodeRecord) => void;
   onUpdateSelected: () => void;
   onRestart: (node: NodeRecord, target: 'xray' | 'panel') => void;
+  onReenroll?: (node: NodeRecord) => void;
   restartingIds?: ReadonlySet<number>;
   // Optional so presentational stories/tests that do not reorder still type-check;
   // NodesPage always wires it.
@@ -81,8 +85,10 @@ const noRestarts: ReadonlySet<number> = new Set();
 const ungroupedValue = '__ungrouped';
 
 function isUpdateEligible(n: NodeRecord): boolean {
-  return !!n.enable && n.status === 'online';
+  return n.kind !== 'agent' && !!n.enable && n.status === 'online';
 }
+
+const isAgent = (n: Pick<NodeRecord, 'kind'>) => n.kind === 'agent';
 
 // A node also serves clients on inbounds this panel does not sync; when it reports
 // more online than the synced count, both show as "synced / total".
@@ -510,6 +516,7 @@ export default function NodeList({
   selectedIds,
   onSelectionChange,
   onAdd,
+  onAddAgent,
   onMtls,
   onEdit,
   onDelete,
@@ -518,6 +525,7 @@ export default function NodeList({
   onUpdateNode,
   onUpdateSelected,
   onRestart,
+  onReenroll,
   restartingIds = noRestarts,
   onMove,
   movingNode = null,
@@ -642,13 +650,16 @@ export default function NodeList({
           const managed = managedNode(row);
           if (managed) {
             const order = moveOrder.get(managed.id);
+            const agent = isAgent(managed);
             return (
               <div className="node-actions">
-                <RowAction
-                  label={t('pages.nodes.fleet.history')}
-                  icon={<LineChartOutlined aria-hidden />}
-                  onClick={() => setHistoryId(managed.id)}
-                />
+                {!agent && (
+                  <RowAction
+                    label={t('pages.nodes.fleet.history')}
+                    icon={<LineChartOutlined aria-hidden />}
+                    onClick={() => setHistoryId(managed.id)}
+                  />
+                )}
                 {onMove && (
                   <>
                     <RowAction
@@ -669,10 +680,9 @@ export default function NodeList({
                     />
                   </>
                 )}
-                {selectable && (
+                {selectable && canSelect(row) && (
                   <Checkbox
                     checked={selectedIds.includes(managed.id)}
-                    disabled={!canSelect(row)}
                     aria-label={actionsTitle + ' · ' + managed.name}
                     onChange={(event) =>
                       onSelectionChange(
@@ -683,44 +693,67 @@ export default function NodeList({
                     }
                   />
                 )}
-                <RowAction
-                  label={t('pages.nodes.probe')}
-                  icon={<ThunderboltOutlined aria-hidden />}
-                  onClick={() => onProbe(managed)}
-                />
-                <RowAction
-                  label={t('pages.nodes.updatePanel')}
-                  icon={<CloudDownloadOutlined aria-hidden />}
-                  disabled={!isUpdateEligible(managed)}
-                  onClick={() => onUpdateNode(managed)}
-                />
+                {!agent && (
+                  <RowAction
+                    label={t('pages.nodes.probe')}
+                    icon={<ThunderboltOutlined aria-hidden />}
+                    onClick={() => onProbe(managed)}
+                  />
+                )}
+                {!agent && (
+                  <RowAction
+                    label={t('pages.nodes.updatePanel')}
+                    icon={<CloudDownloadOutlined aria-hidden />}
+                    disabled={!isUpdateEligible(managed)}
+                    onClick={() => onUpdateNode(managed)}
+                  />
+                )}
                 <RowAction
                   label={t('edit')}
                   icon={<EditOutlined aria-hidden />}
                   onClick={() => onEdit(managed)}
                 />
-                <Dropdown
-                  trigger={['click']}
-                  menu={{
-                    items: (['xray', 'panel'] as const).map((target) => ({
-                      key: target,
-                      label:
-                        target === 'xray'
-                          ? t('pages.nodes.restartXray')
-                          : t('pages.nodes.restartPanel'),
-                      icon: <ReloadOutlined aria-hidden />,
-                      disabled: !managed.enable || restartingIds.has(managed.id),
-                      onClick: () => onRestart(managed, target),
-                    })),
-                  }}
-                >
-                  <Button
-                    type="text"
-                    size="small"
-                    aria-label={t('more')}
-                    icon={<MoreOutlined aria-hidden />}
-                  />
-                </Dropdown>
+                {agent ? (
+                  onReenroll && (
+                    <Popconfirm
+                      title={t('pages.nodes.agentReenrollConfirm')}
+                      okText={t('confirm')}
+                      cancelText={t('cancel')}
+                      onConfirm={() => onReenroll(managed)}
+                    >
+                      <span>
+                        <RowAction
+                          label={t('pages.nodes.agentReenroll')}
+                          icon={<ApiOutlined aria-hidden />}
+                          onClick={() => {}}
+                        />
+                      </span>
+                    </Popconfirm>
+                  )
+                ) : (
+                  <Dropdown
+                    trigger={['click']}
+                    menu={{
+                      items: (['xray', 'panel'] as const).map((target) => ({
+                        key: target,
+                        label:
+                          target === 'xray'
+                            ? t('pages.nodes.restartXray')
+                            : t('pages.nodes.restartPanel'),
+                        icon: <ReloadOutlined aria-hidden />,
+                        disabled: !managed.enable || restartingIds.has(managed.id),
+                        onClick: () => onRestart(managed, target),
+                      })),
+                    }}
+                  >
+                    <Button
+                      type="text"
+                      size="small"
+                      aria-label={t('more')}
+                      icon={<MoreOutlined aria-hidden />}
+                    />
+                  </Dropdown>
+                )}
                 <RowAction
                   label={t('delete')}
                   icon={<DeleteOutlined aria-hidden />}
@@ -772,6 +805,11 @@ export default function NodeList({
         render: (_value, row) => (
           <div className="node-name">
             <span title={row.node.name}>{rowName(row)}</span>
+            {isAgent(row.node) && (
+              <Tag color="cyan" className="node-group-tag">
+                Agent
+              </Tag>
+            )}
             {row.node.groupName && (
               <Tag color="blue" className="node-group-tag">
                 {row.node.groupName}
@@ -953,6 +991,7 @@ export default function NodeList({
     onEdit,
     onMove,
     onProbe,
+    onReenroll,
     onRestart,
     onSelectionChange,
     onToggleEnable,
@@ -996,6 +1035,11 @@ export default function NodeList({
       <Button type="primary" icon={<PlusOutlined aria-hidden />} onClick={onAdd}>
         {t('pages.nodes.addNode')}
       </Button>
+      {onAddAgent && (
+        <Button icon={<ApiOutlined aria-hidden />} onClick={onAddAgent}>
+          {t('pages.nodes.addAgentNode')}
+        </Button>
+      )}
       <Button icon={<SafetyCertificateOutlined aria-hidden />} onClick={onMtls}>
         {t('pages.nodes.mtls.title')}
       </Button>

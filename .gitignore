@@ -25,6 +25,7 @@ node_modules
 # Ignore compiled binaries
 main
 3x-ui
+/xui-agent
 
 # Ignore OS specific files
 .DS_Store

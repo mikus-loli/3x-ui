@@ -97,6 +97,10 @@ build-fe: ## Build the Vite bundles into internal/web/dist
 build: build-fe ## Build the frontend then the Go binary
 	go build ./...
 
+.PHONY: build-agent
+build-agent: ## Build the push-only xui-agent node binary
+	go build -o xui-agent ./cmd/xui-agent
+
 .PHONY: build-storybook
 build-storybook: ## Build the static Storybook (compile-checks all stories)
 	cd $(FRONTEND) && npm run build-storybook

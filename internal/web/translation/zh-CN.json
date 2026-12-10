@@ -1452,6 +1452,26 @@
         "save": "保存分组名称",
         "assign": "批量分组",
         "assignHint": "为选中的 {count} 个节点设置分组；留空表示取消分组。"
+      },
+      "addAgentNode": "添加 Agent 节点",
+      "editAgentNode": "编辑 Agent 节点",
+      "remarkPlaceholder": "可选备注",
+      "agentFormIntro": "Agent 是运行在节点机器上的轻量进程，只向面板推送心跳、流量和 Xray 统计，不安装完整面板。",
+      "agentTokenOnce": "注册令牌只在节点创建后显示一次，请在过期前安装并启动 Agent。",
+      "agentReenroll": "重新签发注册令牌",
+      "agentReenrollConfirm": "重新签发注册令牌？当前令牌会立即失效。",
+      "agentEnroll": {
+        "title": "注册 Agent 节点",
+        "intro": "将配置保存到节点后启动 Agent。Agent 仅使用该令牌一次，随后改用自身凭证。",
+        "server": "服务器",
+        "expires": "令牌过期时间",
+        "dataDir": "数据目录",
+        "config": "配置文件（{path}）",
+        "copyConfig": "复制配置",
+        "command": "启动命令",
+        "copyCommand": "复制命令",
+        "tokenOnce": "令牌一次性使用且会过期。若 Agent 未及时注册，可在节点行重新签发。",
+        "copied": "已复制"
       }
     },
     "settings": {

@@ -5292,6 +5292,26 @@
             "example": "node1.example.com",
             "type": "string"
           },
+          "agentArch": {
+            "type": "string"
+          },
+          "agentEnrollExpiresAt": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "agentEnrolledAt": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "agentOs": {
+            "type": "string"
+          },
+          "agentRevision": {
+            "type": "string"
+          },
+          "agentVersion": {
+            "type": "string"
+          },
           "allowPrivateAddress": {
             "type": "boolean"
           },
@@ -5359,6 +5379,11 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "kind": {
+            "description": "Kind is \"panel\" for the stock HTTP-panel node or \"agent\" for a push-only\nx-ui-agent. Legacy rows read as panel.",
+            "example": "panel",
+            "type": "string"
           },
           "lastError": {
             "type": "string"
@@ -5509,6 +5534,7 @@
           "inboundCount",
           "inboundSyncMode",
           "inboundTags",
+          "kind",
           "lastError",
           "lastHeartbeat",
           "latencyMs",
@@ -6113,6 +6139,28 @@
             "example": "node.example.com",
             "type": "string"
           },
+          "agentArch": {
+            "example": "amd64",
+            "type": "string"
+          },
+          "agentEnrollExpiresAt": {
+            "example": 1700000000,
+            "format": "int64",
+            "type": "integer"
+          },
+          "agentEnrolledAt": {
+            "example": 1700000000,
+            "format": "int64",
+            "type": "integer"
+          },
+          "agentOs": {
+            "example": "linux",
+            "type": "string"
+          },
+          "agentVersion": {
+            "example": "0.1.0",
+            "type": "string"
+          },
           "allowPrivateAddress": {
             "example": false,
             "type": "boolean"
@@ -6193,6 +6241,10 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "kind": {
+            "example": "panel",
+            "type": "string"
           },
           "lastError": {
             "type": "string"
@@ -6334,6 +6386,7 @@
           "inboundCount",
           "inboundSyncMode",
           "inboundTags",
+          "kind",
           "lastError",
           "lastHeartbeat",
           "latencyMs",
@@ -17469,6 +17522,11 @@
                     {
                       "activeCount": 20,
                       "address": "node.example.com",
+                      "agentArch": "amd64",
+                      "agentEnrollExpiresAt": 1700000000,
+                      "agentEnrolledAt": 1700000000,
+                      "agentOs": "linux",
+                      "agentVersion": "0.1.0",
                       "allowPrivateAddress": false,
                       "basePath": "/",
                       "clientCount": 25,
@@ -17489,6 +17547,7 @@
                       "inboundTags": [
                         "in-443-tcp"
                       ],
+                      "kind": "panel",
                       "lastError": "",
                       "lastHeartbeat": 1700000000,
                       "latencyMs": 42,
@@ -17795,6 +17854,11 @@
                   "obj": {
                     "activeCount": 20,
                     "address": "node.example.com",
+                    "agentArch": "amd64",
+                    "agentEnrollExpiresAt": 1700000000,
+                    "agentEnrolledAt": 1700000000,
+                    "agentOs": "linux",
+                    "agentVersion": "0.1.0",
                     "allowPrivateAddress": false,
                     "basePath": "/",
                     "clientCount": 25,
@@ -17815,6 +17879,7 @@
                     "inboundTags": [
                       "in-443-tcp"
                     ],
+                    "kind": "panel",
                     "lastError": "",
                     "lastHeartbeat": 1700000000,
                     "latencyMs": 42,
@@ -17954,6 +18019,11 @@
                   "obj": {
                     "activeCount": 20,
                     "address": "node.example.com",
+                    "agentArch": "amd64",
+                    "agentEnrollExpiresAt": 1700000000,
+                    "agentEnrolledAt": 1700000000,
+                    "agentOs": "linux",
+                    "agentVersion": "0.1.0",
                     "allowPrivateAddress": false,
                     "basePath": "/",
                     "clientCount": 25,
@@ -17974,6 +18044,7 @@
                     "inboundTags": [
                       "in-443-tcp"
                     ],
+                    "kind": "panel",
                     "lastError": "",
                     "lastHeartbeat": 1700000000,
                     "latencyMs": 42,
@@ -18647,6 +18718,168 @@
                       "error": "node is offline"
                     }
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/nodes/agent": {
+      "post": {
+        "tags": [
+          "Nodes"
+        ],
+        "summary": "Register a push-only agent node. The panel never dials an agent: the agent reports in and receives its work through the ingest response. Returns the one-time enrollment token, shown only once.",
+        "operationId": "post_panel_api_nodes_agent",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {
+                "name": "edge-1",
+                "remark": "",
+                "groupName": "edge"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": {
+                    "node": {
+                      "id": 4,
+                      "name": "edge-1",
+                      "kind": "agent"
+                    },
+                    "token": "enroll-token",
+                    "expiresAt": 1700003600
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/nodes/agent/token/{id}": {
+      "post": {
+        "tags": [
+          "Nodes"
+        ],
+        "summary": "Issue a fresh one-time enrollment token for an agent node, replacing any pending token. Use it to re-enroll an agent that lost its credential.",
+        "operationId": "post_panel_api_nodes_agent_token_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Node ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": {
+                    "token": "enroll-token",
+                    "expiresAt": 1700003600
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/nodes/agent/update/{id}": {
+      "post": {
+        "tags": [
+          "Nodes"
+        ],
+        "summary": "Update the name, remark, group or enable flag of an agent node. Panel connection fields are not used by agents.",
+        "operationId": "post_panel_api_nodes_agent_update_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Node ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {
+                "name": "edge-1",
+                "remark": "Tokyo edge",
+                "groupName": "edge",
+                "enable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
                 }
               }
             }
@@ -23894,6 +24127,11 @@
                 {
                   "activeCount": 20,
                   "address": "node.example.com",
+                  "agentArch": "amd64",
+                  "agentEnrollExpiresAt": 1700000000,
+                  "agentEnrolledAt": 1700000000,
+                  "agentOs": "linux",
+                  "agentVersion": "0.1.0",
                   "allowPrivateAddress": false,
                   "basePath": "/",
                   "clientCount": 25,
@@ -23914,6 +24152,7 @@
                   "inboundTags": [
                     "in-443-tcp"
                   ],
+                  "kind": "panel",
                   "lastError": "",
                   "lastHeartbeat": 1700000000,
                   "latencyMs": 42,

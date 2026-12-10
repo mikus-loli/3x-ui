@@ -2797,6 +2797,32 @@ export const sections: readonly Section[] = [
           '{\n  "success": true,\n  "obj": [\n    { "id": 1, "name": "de-1", "ok": true },\n    { "id": 2, "name": "fr-1", "ok": false, "error": "node is offline" }\n  ]\n}',
       },
       {
+        method: 'POST',
+        path: '/panel/api/nodes/agent',
+        summary:
+          'Register a push-only agent node. The panel never dials an agent: the agent reports in and receives its work through the ingest response. Returns the one-time enrollment token, shown only once.',
+        body: '{\n  "name": "edge-1",\n  "remark": "",\n  "groupName": "edge"\n}',
+        response:
+          '{\n  "success": true,\n  "obj": {\n    "node": { "id": 4, "name": "edge-1", "kind": "agent" },\n    "token": "enroll-token",\n    "expiresAt": 1700003600\n  }\n}',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/nodes/agent/token/:id',
+        summary:
+          'Issue a fresh one-time enrollment token for an agent node, replacing any pending token. Use it to re-enroll an agent that lost its credential.',
+        params: [{ name: 'id', in: 'path', type: 'number', desc: 'Node ID.' }],
+        response:
+          '{\n  "success": true,\n  "obj": {\n    "token": "enroll-token",\n    "expiresAt": 1700003600\n  }\n}',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/nodes/agent/update/:id',
+        summary:
+          'Update the name, remark, group or enable flag of an agent node. Panel connection fields are not used by agents.',
+        params: [{ name: 'id', in: 'path', type: 'number', desc: 'Node ID.' }],
+        body: '{\n  "name": "edge-1",\n  "remark": "Tokyo edge",\n  "groupName": "edge",\n  "enable": true\n}',
+      },
+      {
         method: 'GET',
         path: '/panel/api/nodes/history/:id/:metric/:bucket',
         summary:

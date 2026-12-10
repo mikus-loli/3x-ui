@@ -273,3 +273,34 @@ func TestGetCompleteTrafficRetriesAPartialSampleWithoutLosingDeltas(t *testing.T
 		t.Fatalf("retry client deltas = %v, want 100 bytes for alice", clients)
 	}
 }
+
+// TestGetCumulativeTrafficReturnsTotalsWithoutAdvancingBaseline is the contract
+// the agent sampler relies on: a restart must see the core's full totals, and
+// reading them must not consume the panel-style delta baseline.
+func TestGetCumulativeTrafficReturnsTotalsWithoutAdvancingBaseline(t *testing.T) {
+	api := startFakeStats(t, [][]*statsService.Stat{{
+		stat("inbound>>>edge-vless>>>traffic>>>uplink", 70),
+		stat("inbound>>>edge-vless>>>traffic>>>downlink", 30),
+		stat("user>>>a@example.com>>>traffic>>>uplink", 40),
+	}})
+
+	inbounds, clients, err := api.GetCumulativeTraffic()
+	if err != nil {
+		t.Fatalf("GetCumulativeTraffic: %v", err)
+	}
+	if len(inbounds) != 1 || inbounds[0].Tag != "edge-vless" || inbounds[0].Up != 70 || inbounds[0].Down != 30 {
+		t.Fatalf("inbound totals = %+v, want edge-vless 70/30", inbounds)
+	}
+	if len(clients) != 1 || clients[0].Email != "a@example.com" || clients[0].Up != 40 {
+		t.Fatalf("client totals = %+v, want a@example.com up 40", clients)
+	}
+	if len(api.StatsLastValues) != 0 {
+		t.Fatalf("cumulative read advanced the delta baseline: %v", api.StatsLastValues)
+	}
+	if _, _, err := api.GetTraffic(); err != nil {
+		t.Fatalf("GetTraffic after cumulative read: %v", err)
+	}
+	if len(api.StatsLastValues) == 0 {
+		t.Fatal("GetTraffic did not record its own baseline")
+	}
+}

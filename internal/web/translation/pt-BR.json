@@ -1451,6 +1451,26 @@
         "save": "Salvar nome do grupo",
         "assign": "Assign group",
         "assignHint": "Set a group for the {count} selected node(s). Leave empty to ungroup."
+      },
+      "addAgentNode": "Adicionar nó Agent",
+      "editAgentNode": "Editar nó Agent",
+      "remarkPlaceholder": "Observação opcional",
+      "agentFormIntro": "Agentes são processos leves no nó que enviam heartbeat, tráfego e estatísticas do Xray para este painel; nenhum painel completo é instalado lá.",
+      "agentTokenOnce": "O token de registro é exibido apenas uma vez, logo após criar o nó. Instale o agente antes que expire.",
+      "agentReenroll": "Reemitir token de registro",
+      "agentReenrollConfirm": "Reemitir o token de inscrição? O token atual deixa de funcionar imediatamente.",
+      "agentEnroll": {
+        "title": "Registrar nó Agent",
+        "intro": "Salve esta configuração no nó e inicie o agente. Ele usa o token uma vez e depois passa a usar a própria credencial.",
+        "server": "Servidor",
+        "expires": "Expiração do token",
+        "dataDir": "Diretório de dados",
+        "config": "Arquivo de configuração ({path})",
+        "copyConfig": "Copiar configuração",
+        "command": "Comando de inicialização",
+        "copyCommand": "Copiar comando",
+        "tokenOnce": "Este token é de uso único e expira. Se o agente não se registrar a tempo, reemita um token na linha do nó.",
+        "copied": "Copiado"
       }
     },
     "settings": {

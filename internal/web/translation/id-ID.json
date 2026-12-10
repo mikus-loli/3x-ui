@@ -1451,6 +1451,26 @@
         "save": "Simpan nama grup",
         "assign": "Assign group",
         "assignHint": "Set a group for the {count} selected node(s). Leave empty to ungroup."
+      },
+      "addAgentNode": "Tambah Node Agent",
+      "editAgentNode": "Edit Node Agent",
+      "remarkPlaceholder": "Catatan opsional",
+      "agentFormIntro": "Agent adalah proses ringan di mesin node yang mengirim heartbeat, lalu lintas, dan statistik Xray ke panel ini; panel lengkap tidak dipasang di sana.",
+      "agentTokenOnce": "Token pendaftaran hanya ditampilkan sekali setelah node dibuat. Pasang agent sebelum kedaluwarsa.",
+      "agentReenroll": "Terbitkan ulang token pendaftaran",
+      "agentReenrollConfirm": "Terbitkan ulang token pendaftaran? Token saat ini langsung tidak berlaku.",
+      "agentEnroll": {
+        "title": "Daftarkan Node Agent",
+        "intro": "Simpan konfigurasi ini di node lalu jalankan agent. Token dipakai sekali, setelah itu agent memakai kredensialnya sendiri.",
+        "server": "Server",
+        "expires": "Kedaluwarsa token",
+        "dataDir": "Direktori data",
+        "config": "Berkas konfigurasi ({path})",
+        "copyConfig": "Salin konfigurasi",
+        "command": "Perintah mulai",
+        "copyCommand": "Salin perintah",
+        "tokenOnce": "Token ini sekali pakai dan kedaluwarsa. Jika agent belum mendaftar tepat waktu, terbitkan ulang token dari baris node.",
+        "copied": "Disalin"
       }
     },
     "settings": {

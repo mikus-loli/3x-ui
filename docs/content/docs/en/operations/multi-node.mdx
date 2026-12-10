@@ -13,6 +13,76 @@ A **node** is another 3x-ui panel that your master panel manages over the node's
 API. The master polls each node and shows its status, versions, CPU/memory,
 uptime, and traffic in one place.
 
+### Agent nodes
+
+An **agent node** runs no panel. The lightweight `xui-agent` process enrolls with
+the master over an outbound HTTPS connection, pulls the Xray configuration the
+master renders for that node, supervises the local `xray` child process, and
+pushes traffic, online users, CPU/memory and uptime back every few seconds.
+Because the node never listens for management traffic, it needs no inbound panel
+port, API token, certificate or port forwarding.
+
+<Steps>
+
+<Step>
+### Create the node on the master
+
+On **Nodes**, choose **Add agent node**, enter a name and optional group, and
+create it. The panel shows a one-time enrollment token and a ready-to-paste
+`config.json`. The token expires after 24 hours and stops working after the
+first successful enrollment.
+</Step>
+
+<Step>
+### Install the agent on the host
+
+Copy the `xui-agent` binary and an `xray` binary to the node, then start the
+agent with the generated configuration:
+
+```json
+{
+  "server": "https://panel.example.com",
+  "token": "<one-time enrollment token>",
+  "dataDir": "/etc/x-ui-agent",
+  "xrayPath": "/etc/x-ui-agent/bin/xray",
+  "logLevel": "warning"
+}
+```
+
+```bash
+xui-agent -config /etc/x-ui-agent/config.json
+```
+
+The first sync enrolls the node and stores its secret in
+`/etc/x-ui-agent/state.json`; later starts only need `server` and `dataDir`. If
+`xrayPath` is omitted it defaults to `<dataDir>/bin/xray`, and geo data files are
+looked up next to that binary (`XRAY_LOCATION_ASSET`).
+</Step>
+
+<Step>
+### Confirm it is serving
+
+The node appears online within one sync interval. Its row shows the agent
+version, Xray state, CPU/memory and traffic. If the agent cannot start Xray, the
+reported error stays visible on the row while the rest of the node stays online.
+</Step>
+
+</Steps>
+
+Creating, editing, deleting inbounds and clients on the master marks that node's
+configuration dirty; the agent applies the new configuration on its next sync.
+Changes are only rendered from the master, so edit agent-node inbounds from the
+master, never locally. Restarting Xray is queued as a command and acknowledged
+by the agent; restarting or updating a panel is panel-only and disabled for
+agent nodes.
+
+<Callout type="info">
+  Disabling an agent node stops its local Xray process but keeps the agent
+  syncing. Re-enabling it restarts Xray with the last applied configuration.
+  Regenerate the enrollment token if the host is rebuilt or the agent state is
+  lost.
+</Callout>
+
 ### Add a node
 
 Provide the node's connection details:

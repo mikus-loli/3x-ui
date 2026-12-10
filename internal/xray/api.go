@@ -1271,16 +1271,23 @@ func (x *XrayAPI) RemoveUsers(inboundTag string, emails []string, concurrency in
 // An untracked core's first response establishes a baseline. Fresh managed
 // cores, new counter names and counters that move backwards count from zero.
 func (x *XrayAPI) GetTraffic() ([]*Traffic, []*ClientTraffic, error) {
-	return x.getTraffic(context.Background(), false, nil)
+	return x.getTraffic(context.Background(), false, nil, false)
+}
+
+// GetCumulativeTraffic returns totals since the core started instead of deltas.
+// A push agent persists them across its own restarts so a restart cannot re-bill
+// traffic the master already recorded.
+func (x *XrayAPI) GetCumulativeTraffic() ([]*Traffic, []*ClientTraffic, error) {
+	return x.getTraffic(context.Background(), false, nil, true)
 }
 
 // GetCompleteTraffic verifies the sample before consuming any counter deltas.
 // If supplied, confirm checks that it was read from the expected core after drain.
 func (x *XrayAPI) GetCompleteTraffic(ctx context.Context, confirm func(context.Context) error) ([]*Traffic, []*ClientTraffic, error) {
-	return x.getTraffic(ctx, true, confirm)
+	return x.getTraffic(ctx, true, confirm, false)
 }
 
-func (x *XrayAPI) getTraffic(ctx context.Context, requireComplete bool, confirm func(context.Context) error) ([]*Traffic, []*ClientTraffic, error) {
+func (x *XrayAPI) getTraffic(ctx context.Context, requireComplete bool, confirm func(context.Context) error, cumulative bool) ([]*Traffic, []*ClientTraffic, error) {
 	if x.grpcClient == nil {
 		return nil, nil, common.NewError("xray api is not initialized")
 	}
@@ -1295,7 +1302,7 @@ func (x *XrayAPI) getTraffic(ctx context.Context, requireComplete bool, confirm 
 	var responses [len(statsFamilies)]*statsService.QueryStatsResponse
 	var failed []error
 	for i, family := range statsFamilies {
-		if requireComplete && !x.statsBaselined[family] {
+		if requireComplete && !cumulative && !x.statsBaselined[family] {
 			return nil, nil, fmt.Errorf("no accounting baseline for Xray traffic family %s", family)
 		}
 		resp, err := (*x.StatsServiceClient).QueryStats(ctx, &statsService.QueryStatsRequest{Pattern: family, Reset_: false})
@@ -1334,14 +1341,24 @@ func (x *XrayAPI) getTraffic(ctx context.Context, requireComplete bool, confirm 
 		if resp == nil {
 			continue
 		}
-		baselinePass := !x.statsBaselined[family]
-		x.statsBaselined[family] = true
+		baselinePass := !cumulative && !x.statsBaselined[family]
+		if !cumulative {
+			x.statsBaselined[family] = true
+		}
 		for _, stat := range resp.GetStat() {
 			// The core matches Pattern anywhere in the name; the prefix keeps it to one family.
 			if !strings.HasPrefix(stat.Name, family) {
 				continue
 			}
 			live = append(live, stat)
+			if cumulative {
+				if matches := trafficRegex.FindStringSubmatch(stat.Name); len(matches) == 4 {
+					processTraffic(matches, stat.Value, tagTrafficMap)
+				} else if matches := clientTrafficRegex.FindStringSubmatch(stat.Name); len(matches) == 3 {
+					processClientTraffic(matches, stat.Value, emailTrafficMap)
+				}
+				continue
+			}
 			lastValue, ok := x.StatsLastValues[stat.Name]
 			x.StatsLastValues[stat.Name] = stat.Value
 			if baselinePass {
@@ -1367,7 +1384,7 @@ func (x *XrayAPI) getTraffic(ctx context.Context, requireComplete bool, confirm 
 	// when the map has drifted past 2x the live set, so the steady-state hot path
 	// stays allocation-free.
 	// A family that failed is not gone, so its baselines stay.
-	if n := len(live); n > 0 && len(failed) == 0 && len(x.StatsLastValues) > 2*n {
+	if n := len(live); !cumulative && n > 0 && len(failed) == 0 && len(x.StatsLastValues) > 2*n {
 		pruned := make(map[string]int64, n)
 		for _, stat := range live {
 			pruned[stat.Name] = x.StatsLastValues[stat.Name]

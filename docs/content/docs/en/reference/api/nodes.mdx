@@ -12,6 +12,10 @@ _openapi:
         heartbeat patch.
       url: '#list-every-configured-node-with-its-connection-details-health-and-last-heartbeat-patch'
     - depth: 2
+      title: Assign one display group to many nodes at once. An empty group clears the
+        assignment; grouping never changes node configuration.
+      url: '#assign-one-display-group-to-many-nodes-at-once-an-empty-group-clears-the-assignment-grouping-never-changes-node-configuration'
+    - depth: 2
       title: Read the local panel, unique fleet client counts and sampled remote host
         telemetry.
       url: '#read-the-local-panel-unique-fleet-client-counts-and-sampled-remote-host-telemetry'
@@ -78,6 +82,11 @@ _openapi:
       title: Probe an existing node, updating its cached health state.
       url: '#probe-an-existing-node-updating-its-cached-health-state'
     - depth: 2
+      title: Recent probe results retained in panel memory for one node, oldest first
+        (up to 100, cleared on restart). Optional hours query limits the window
+        and defaults to 24.
+      url: '#recent-probe-results-retained-in-panel-memory-for-one-node-oldest-first-up-to-100-cleared-on-restart-optional-hours-query-limits-the-window-and-defaults-to-24'
+    - depth: 2
       title: Restart Xray on one enabled, directly configured node. Active Xray
         connections are interrupted. Uses the node runtime and accepts admin,
         node-admin or node-sync credentials on the node. A stale heartbeat does
@@ -99,6 +108,19 @@ _openapi:
         latest stable release. Returns a per-node result list.'
       url: '#trigger-the-official-panel-self-updater-on-each-given-node-downloads-the-latest-release-and-restarts-only-enabled-online-nodes-are-updated-offlinedisabled-ones-are-reported-as-skipped-set-dev-true-to-move-the-nodes-to-the-rolling-per-commit-dev-channel-instead-of-the-latest-stable-release-returns-a-per-node-result-list'
     - depth: 2
+      title: 'Register a push-only agent node. The panel never dials an agent: the
+        agent reports in and receives its work through the ingest response.
+        Returns the one-time enrollment token, shown only once.'
+      url: '#register-a-push-only-agent-node-the-panel-never-dials-an-agent-the-agent-reports-in-and-receives-its-work-through-the-ingest-response-returns-the-one-time-enrollment-token-shown-only-once'
+    - depth: 2
+      title: Issue a fresh one-time enrollment token for an agent node, replacing any
+        pending token. Use it to re-enroll an agent that lost its credential.
+      url: '#issue-a-fresh-one-time-enrollment-token-for-an-agent-node-replacing-any-pending-token-use-it-to-re-enroll-an-agent-that-lost-its-credential'
+    - depth: 2
+      title: Update the name, remark, group or enable flag of an agent node. Panel
+        connection fields are not used by agents.
+      url: '#update-the-name-remark-group-or-enable-flag-of-an-agent-node-panel-connection-fields-are-not-used-by-agents'
+    - depth: 2
       title: Aggregated metric history for a node — same shape as /server/history,
         scoped to one node.
       url: '#aggregated-metric-history-for-a-node--same-shape-as-serverhistory-scoped-to-one-node'
@@ -107,6 +129,9 @@ _openapi:
       - content: List every configured node with its connection details, health, and
           last heartbeat patch.
         id: list-every-configured-node-with-its-connection-details-health-and-last-heartbeat-patch
+      - content: Assign one display group to many nodes at once. An empty group clears
+          the assignment; grouping never changes node configuration.
+        id: assign-one-display-group-to-many-nodes-at-once-an-empty-group-clears-the-assignment-grouping-never-changes-node-configuration
       - content: Read the local panel, unique fleet client counts and sampled remote
           host telemetry.
         id: read-the-local-panel-unique-fleet-client-counts-and-sampled-remote-host-telemetry
@@ -158,6 +183,10 @@ _openapi:
         id: use-unsaved-node-connection-details-to-list-the-remote-inbounds-available-for-selective-import
       - content: Probe an existing node, updating its cached health state.
         id: probe-an-existing-node-updating-its-cached-health-state
+      - content: Recent probe results retained in panel memory for one node, oldest
+          first (up to 100, cleared on restart). Optional hours query limits the
+          window and defaults to 24.
+        id: recent-probe-results-retained-in-panel-memory-for-one-node-oldest-first-up-to-100-cleared-on-restart-optional-hours-query-limits-the-window-and-defaults-to-24
       - content: Restart Xray on one enabled, directly configured node. Active Xray
           connections are interrupted. Uses the node runtime and accepts admin,
           node-admin or node-sync credentials on the node. A stale heartbeat
@@ -176,6 +205,17 @@ _openapi:
           true to move the nodes to the rolling per-commit dev channel instead
           of the latest stable release. Returns a per-node result list.'
         id: trigger-the-official-panel-self-updater-on-each-given-node-downloads-the-latest-release-and-restarts-only-enabled-online-nodes-are-updated-offlinedisabled-ones-are-reported-as-skipped-set-dev-true-to-move-the-nodes-to-the-rolling-per-commit-dev-channel-instead-of-the-latest-stable-release-returns-a-per-node-result-list
+      - content: 'Register a push-only agent node. The panel never dials an agent: the
+          agent reports in and receives its work through the ingest response.
+          Returns the one-time enrollment token, shown only once.'
+        id: register-a-push-only-agent-node-the-panel-never-dials-an-agent-the-agent-reports-in-and-receives-its-work-through-the-ingest-response-returns-the-one-time-enrollment-token-shown-only-once
+      - content: Issue a fresh one-time enrollment token for an agent node, replacing
+          any pending token. Use it to re-enroll an agent that lost its
+          credential.
+        id: issue-a-fresh-one-time-enrollment-token-for-an-agent-node-replacing-any-pending-token-use-it-to-re-enroll-an-agent-that-lost-its-credential
+      - content: Update the name, remark, group or enable flag of an agent node. Panel
+          connection fields are not used by agents.
+        id: update-the-name-remark-group-or-enable-flag-of-an-agent-node-panel-connection-fields-are-not-used-by-agents
       - content: Aggregated metric history for a node — same shape as /server/history,
           scoped to one node.
         id: aggregated-metric-history-for-a-node--same-shape-as-serverhistory-scoped-to-one-node
@@ -189,7 +229,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/panel/api/nodes/list","method":"get"},{"path":"/panel/api/nodes/overview","method":"get"},{"path":"/panel/api/nodes/mtls/ca","method":"post"},{"path":"/panel/api/nodes/mtls/trustCA","method":"post"},{"path":"/panel/api/nodes/mtls/reloadClient","method":"post"},{"path":"/panel/api/nodes/get/{id}","method":"get"},{"path":"/panel/api/nodes/webCert/{id}","method":"get"},{"path":"/panel/api/nodes/add","method":"post"},{"path":"/panel/api/nodes/update/{id}","method":"post"},{"path":"/panel/api/nodes/del/{id}","method":"post"},{"path":"/panel/api/nodes/setEnable/{id}","method":"post"},{"path":"/panel/api/nodes/{id}/move","method":"post"},{"path":"/panel/api/nodes/test","method":"post"},{"path":"/panel/api/nodes/certFingerprint","method":"post"},{"path":"/panel/api/nodes/inbounds","method":"post"},{"path":"/panel/api/nodes/probe/{id}","method":"post"},{"path":"/panel/api/nodes/restartXray/{id}","method":"post"},{"path":"/panel/api/nodes/restartPanel/{id}","method":"post"},{"path":"/panel/api/nodes/updatePanel","method":"post"},{"path":"/panel/api/nodes/history/{id}/{metric}/{bucket}","method":"get"}]} showTitle />
+      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/panel/api/nodes/list","method":"get"},{"path":"/panel/api/nodes/groups","method":"post"},{"path":"/panel/api/nodes/overview","method":"get"},{"path":"/panel/api/nodes/mtls/ca","method":"post"},{"path":"/panel/api/nodes/mtls/trustCA","method":"post"},{"path":"/panel/api/nodes/mtls/reloadClient","method":"post"},{"path":"/panel/api/nodes/get/{id}","method":"get"},{"path":"/panel/api/nodes/webCert/{id}","method":"get"},{"path":"/panel/api/nodes/add","method":"post"},{"path":"/panel/api/nodes/update/{id}","method":"post"},{"path":"/panel/api/nodes/del/{id}","method":"post"},{"path":"/panel/api/nodes/setEnable/{id}","method":"post"},{"path":"/panel/api/nodes/{id}/move","method":"post"},{"path":"/panel/api/nodes/test","method":"post"},{"path":"/panel/api/nodes/certFingerprint","method":"post"},{"path":"/panel/api/nodes/inbounds","method":"post"},{"path":"/panel/api/nodes/probe/{id}","method":"post"},{"path":"/panel/api/nodes/probeHistory/{id}","method":"get"},{"path":"/panel/api/nodes/restartXray/{id}","method":"post"},{"path":"/panel/api/nodes/restartPanel/{id}","method":"post"},{"path":"/panel/api/nodes/updatePanel","method":"post"},{"path":"/panel/api/nodes/agent","method":"post"},{"path":"/panel/api/nodes/agent/token/{id}","method":"post"},{"path":"/panel/api/nodes/agent/update/{id}","method":"post"},{"path":"/panel/api/nodes/history/{id}/{metric}/{bucket}","method":"get"}]} showTitle />
     </>
   );
 }

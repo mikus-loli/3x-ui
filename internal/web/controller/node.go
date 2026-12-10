@@ -52,6 +52,74 @@ func (a *NodeController) initRouter(g *gin.RouterGroup) {
 	g.POST("/mtls/ca", a.mtlsCa)
 	g.POST("/mtls/trustCA", a.setMtlsTrustCA)
 	g.POST("/mtls/reloadClient", a.reloadMtlsClient)
+
+	g.POST("/agent", a.addAgent)
+	g.POST("/agent/token/:id", a.issueAgentToken)
+	g.POST("/agent/update/:id", a.updateAgent)
+}
+
+func (a *NodeController) addAgent(c *gin.Context) {
+	body := struct {
+		Name      string `json:"name" form:"name"`
+		Remark    string `json:"remark" form:"remark"`
+		GroupName string `json:"groupName" form:"groupName"`
+	}{}
+	if err := c.ShouldBind(&body); err != nil {
+		jsonMsg(c, I18nWeb(c, "pages.nodes.toasts.add"), err)
+		return
+	}
+	node, token, err := a.nodeService.CreateAgentNode(body.Name, body.Remark, body.GroupName)
+	if err != nil {
+		jsonMsg(c, I18nWeb(c, "pages.nodes.toasts.add"), err)
+		return
+	}
+	view, err := a.nodeService.GetViewById(node.Id)
+	if err != nil {
+		jsonMsg(c, I18nWeb(c, "pages.nodes.toasts.add"), err)
+		return
+	}
+	jsonObj(c, gin.H{
+		"node":      view,
+		"token":     token,
+		"expiresAt": node.AgentEnrollExpiresAt,
+	}, nil)
+}
+
+func (a *NodeController) issueAgentToken(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil || id <= 0 {
+		jsonMsg(c, I18nWeb(c, "pages.nodes.toasts.update"), fmt.Errorf("invalid node ID"))
+		return
+	}
+	token, expiresAt, err := a.nodeService.IssueAgentEnrollToken(id)
+	if err != nil {
+		jsonMsg(c, I18nWeb(c, "pages.nodes.toasts.update"), err)
+		return
+	}
+	jsonObj(c, gin.H{"token": token, "expiresAt": expiresAt}, nil)
+}
+
+func (a *NodeController) updateAgent(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil || id <= 0 {
+		jsonMsg(c, I18nWeb(c, "pages.nodes.toasts.update"), fmt.Errorf("invalid node ID"))
+		return
+	}
+	body := struct {
+		Name      string `json:"name" form:"name"`
+		Remark    string `json:"remark" form:"remark"`
+		GroupName string `json:"groupName" form:"groupName"`
+		Enable    bool   `json:"enable" form:"enable"`
+	}{}
+	if err := c.ShouldBind(&body); err != nil {
+		jsonMsg(c, I18nWeb(c, "pages.nodes.toasts.update"), err)
+		return
+	}
+	if err := a.nodeService.UpdateAgentMeta(id, body.Name, body.Remark, body.GroupName, body.Enable); err != nil {
+		jsonMsg(c, I18nWeb(c, "pages.nodes.toasts.update"), err)
+		return
+	}
+	jsonMsg(c, I18nWeb(c, "pages.nodes.toasts.update"), nil)
 }
 
 // reloadMtlsClient validates the credential currently stored by the master and

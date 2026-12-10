@@ -24,6 +24,7 @@ import (
 
 const (
 	nodeHeartbeatConcurrency     = 32
+	agentHeartbeatTimeoutSecs    = 45
 	nodeHeartbeatRequestTimeout  = 4 * time.Second
 	nodeHeartbeatPresenceTimeout = 1500 * time.Millisecond
 	// Past this many same-direction transitions in one tick, one summary event goes out:
@@ -176,13 +177,14 @@ func (j *NodeHeartbeatJob) Run() {
 	j.generation = generation
 	j.nodes = make(map[int]*model.Node, len(nodes))
 	for _, n := range nodes {
-		if n.Enable {
+		if n.Enable && !n.IsAgent() {
 			j.nodes[n.Id] = n
 		}
 	}
 	j.probes.reconcile(j.nodes, restored)
 	j.descendants.reconcile(j.nodes, restored)
 	j.nodeService.PruneNodeDescendants(nodes)
+	j.expireAgentHeartbeats(nodes)
 	j.reconcileHealth(restored)
 	j.tick++
 	j.threshold = 1
@@ -198,6 +200,32 @@ func (j *NodeHeartbeatJob) Run() {
 	}
 	j.startLane(&j.probes, j.runProbe)
 }
+
+// expireAgentHeartbeats flips a silent agent offline; an agent has no inbound
+// probe, so this stale check is its only liveness signal.
+func (j *NodeHeartbeatJob) expireAgentHeartbeats(nodes []*model.Node) {
+	now := time.Now().Unix()
+	for _, n := range nodes {
+		if !n.IsAgent() || n.Status != "online" {
+			continue
+		}
+		if now-n.LastHeartbeat <= agentHeartbeatTimeoutSecs {
+			continue
+		}
+		if err := j.nodeService.UpdateHeartbeat(n.Id, service.HeartbeatPatch{
+			Status:        "offline",
+			LastHeartbeat: n.LastHeartbeat,
+			LastError:     "agent heartbeat timed out",
+		}); err != nil {
+			logger.Warning("node heartbeat: mark agent offline failed:", err)
+			continue
+		}
+		j.nodeService.MarkDescendantsUnreachable(n.Id)
+		service.ClearAgentOnlineCache(n.Id)
+	}
+}
+
+
 
 // Refill on completion so a multi-wave fleet need not wait for another tick.
 func (j *NodeHeartbeatJob) startLane(lane *heartbeatLane, run func(context.Context, *model.Node, uint64)) {

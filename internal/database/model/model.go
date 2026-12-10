@@ -907,6 +907,22 @@ type Node struct {
 	// and fall back to id order until a move rewrites the column as 0..N-1.
 	SortIndex int `json:"sortIndex" form:"sortIndex" gorm:"column:sort_index;default:0" example:"0"`
 
+	// Kind is "panel" for the stock HTTP-panel node or "agent" for a push-only
+	// x-ui-agent. Legacy rows read as panel.
+	Kind string `json:"kind" gorm:"column:kind;default:panel;index;not null" example:"panel"`
+
+	// Agent nodes authenticate outbound syncs with a secret minted at enrollment;
+	// only its SHA-256 is stored. EnrollHash is cleared after the first use.
+	AgentSecretHash      string `json:"-" gorm:"column:agent_secret_hash;index"`
+	AgentEnrollHash      string `json:"-" gorm:"column:agent_enroll_hash;index"`
+	AgentEnrollExpiresAt int64  `json:"agentEnrollExpiresAt,omitempty" gorm:"column:agent_enroll_expires_at"`
+	AgentEnrolledAt      int64  `json:"agentEnrolledAt,omitempty" gorm:"column:agent_enrolled_at"`
+	AgentRevision        string `json:"agentRevision,omitempty" gorm:"column:agent_revision"`
+	AgentSampleSeq       int64  `json:"-" gorm:"column:agent_sample_seq"`
+	AgentVersion         string `json:"agentVersion,omitempty" gorm:"column:agent_version"`
+	AgentOs              string `json:"agentOs,omitempty" gorm:"column:agent_os"`
+	AgentArch            string `json:"agentArch,omitempty" gorm:"column:agent_arch"`
+
 	// Guid is the remote panel's stable self-identifier (its panelGuid),
 	// learned from each heartbeat. It is the globally stable node identity used
 	// to attribute online clients/inbounds to the physical node across a chain
@@ -966,6 +982,17 @@ type Node struct {
 
 	CreatedAt int64 `json:"createdAt" gorm:"autoCreateTime:milli" example:"1700000000"`
 	UpdatedAt int64 `json:"updatedAt" gorm:"autoUpdateTime:milli" example:"1700000000"`
+}
+
+const (
+	NodeKindPanel = "panel"
+	NodeKindAgent = "agent"
+)
+
+// IsAgent reports whether the node is served by x-ui-agent rather than by a
+// full panel reachable over HTTP.
+func (n *Node) IsAgent() bool {
+	return n != nil && n.Kind == NodeKindAgent
 }
 
 // NodeSummary is the read-only identity of a node as published one hop up: the

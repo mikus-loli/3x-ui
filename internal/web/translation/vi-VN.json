@@ -1451,6 +1451,26 @@
         "save": "Lưu tên nhóm",
         "assign": "Assign group",
         "assignHint": "Set a group for the {count} selected node(s). Leave empty to ungroup."
+      },
+      "addAgentNode": "Thêm nút Agent",
+      "editAgentNode": "Sửa nút Agent",
+      "remarkPlaceholder": "Ghi chú tùy chọn",
+      "agentFormIntro": "Agent là tiến trình nhẹ trên máy nút, gửi nhịp tim, lưu lượng và thống kê Xray tới bảng điều khiển này; không cài bảng điều khiển đầy đủ ở đó.",
+      "agentTokenOnce": "Mã đăng ký chỉ hiển thị một lần sau khi tạo nút. Hãy cài và chạy agent trước khi hết hạn.",
+      "agentReenroll": "Cấp lại mã đăng ký",
+      "agentReenrollConfirm": "Cấp lại mã đăng ký? Mã hiện tại sẽ hết hiệu lực ngay lập tức.",
+      "agentEnroll": {
+        "title": "Đăng ký nút Agent",
+        "intro": "Lưu cấu hình này trên nút rồi khởi động agent. Agent dùng mã một lần, sau đó chuyển sang thông tin xác thực riêng.",
+        "server": "Máy chủ",
+        "expires": "Hết hạn mã",
+        "dataDir": "Thư mục dữ liệu",
+        "config": "Tệp cấu hình ({path})",
+        "copyConfig": "Sao chép cấu hình",
+        "command": "Lệnh khởi động",
+        "copyCommand": "Sao chép lệnh",
+        "tokenOnce": "Mã này dùng một lần và sẽ hết hạn. Nếu agent chưa đăng ký kịp, hãy cấp lại mã từ hàng của nút.",
+        "copied": "Đã sao chép"
       }
     },
     "settings": {

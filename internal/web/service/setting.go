@@ -1478,6 +1478,9 @@ func (s *SettingService) GetIpLimitEnable() (bool, error) {
 // the UI for features that genuinely read the log file (the xray log viewer) —
 // distinct from IP limiting, which works without it.
 func (s *SettingService) GetAccessLogEnable() (bool, error) {
+	if config.MasterOnly() {
+		return false, nil
+	}
 	accessLogPath, err := xray.GetAccessLogPath()
 	if err != nil {
 		return false, err

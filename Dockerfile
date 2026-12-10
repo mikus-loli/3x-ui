@@ -28,7 +28,8 @@ COPY --from=frontend /src/internal/web/dist ./internal/web/dist
 
 ENV CGO_ENABLED=1
 ENV CGO_CFLAGS="-D_LARGEFILE64_SOURCE"
-RUN go build -ldflags "-w -s" -o build/x-ui .
+RUN go build -ldflags "-w -s" -o build/x-ui . \
+  && go build -ldflags "-w -s" -o build/xui-agent ./cmd/xui-agent
 RUN ./DockerInit.sh "$TARGETARCH" "$TARGETVARIANT"
 
 # ========================================================
@@ -49,6 +50,7 @@ RUN apk add --no-cache --update \
 COPY --from=builder /app/build/ /app/
 COPY --from=builder /app/DockerEntrypoint.sh /app/
 COPY --from=builder /app/x-ui.sh /usr/bin/x-ui
+COPY --from=builder /app/build/xui-agent /usr/bin/xui-agent
 COPY --from=builder /app/internal/web/translation /app/internal/web/translation
 
 

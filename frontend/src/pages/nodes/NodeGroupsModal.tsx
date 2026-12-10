@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Empty, Input, List, Modal, Popconfirm, Tag, Typography } from 'antd';
+import { Button, Checkbox, Empty, Input, List, Modal, Popconfirm, Tag, Typography } from 'antd';
 import {
   CheckOutlined,
   CloseOutlined,
   DeleteOutlined,
   EditOutlined,
+  PlusOutlined,
 } from '@ant-design/icons';
 
 import type { NodeRecord } from '@/api/queries/useNodesQuery';
@@ -33,6 +34,8 @@ export default function NodeGroupsModal({
   const { t } = useTranslation();
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [picked, setPicked] = useState<number[]>([]);
 
   const groups = useMemo<GroupSummary[]>(() => {
     const byName = new Map<string, number[]>();
@@ -50,10 +53,29 @@ export default function NodeGroupsModal({
   const draftName = draft.trim();
   const duplicate = groups.some((group) => group.name === draftName && group.name !== editing);
 
+  const nodeOptions = useMemo(
+    () =>
+      nodes
+        .filter((node) => !node.transitive)
+        .map((node) => ({ label: node.name || `#${node.id}`, value: node.id })),
+    [nodes],
+  );
+
   const close = () => {
     setEditing(null);
     setDraft('');
+    setCreating(false);
+    setPicked([]);
     onClose();
+  };
+
+  const submitCreate = async () => {
+    if (!draftName || duplicate || picked.length === 0) return;
+    if (await onAssign(picked, draftName)) {
+      setCreating(false);
+      setDraft('');
+      setPicked([]);
+    }
   };
 
   const startRename = (name: string) => {
@@ -83,7 +105,67 @@ export default function NodeGroupsModal({
       onCancel={close}
       afterClose={() => setEditing(null)}
     >
-      {groups.length === 0 ? (
+      <div className="node-group-create">
+        {creating ? (
+          <>
+            <Input
+              autoFocus
+              value={draft}
+              aria-label={t('pages.nodes.groups.name')}
+              placeholder={t('pages.nodes.groups.name')}
+              status={duplicate ? 'error' : undefined}
+              onChange={(event) => setDraft(event.target.value)}
+            />
+            {duplicate && (
+              <Typography.Text type="danger">{t('pages.nodes.groups.duplicate')}</Typography.Text>
+            )}
+            <Checkbox.Group
+              className="node-group-create-nodes"
+              value={picked}
+              onChange={(values) => setPicked(values as number[])}
+              options={nodeOptions}
+            />
+            <div className="node-group-create-actions">
+              <Button
+                type="primary"
+                size="small"
+                loading={saving}
+                disabled={!draftName || duplicate || picked.length === 0}
+                onClick={() => void submitCreate()}
+              >
+                {t('pages.nodes.groups.assign')}
+              </Button>
+              <Button
+                size="small"
+                onClick={() => {
+                  setCreating(false);
+                  setDraft('');
+                  setPicked([]);
+                }}
+              >
+                {t('cancel')}
+              </Button>
+              <Typography.Text type="secondary">
+                {t('pages.nodes.groups.assignHint', { count: picked.length })}
+              </Typography.Text>
+            </div>
+          </>
+        ) : (
+          <Button
+            type="dashed"
+            block
+            icon={<PlusOutlined aria-hidden />}
+            onClick={() => {
+              setDraft('');
+              setPicked([]);
+              setCreating(true);
+            }}
+          >
+            {t('pages.nodes.groups.assign')}
+          </Button>
+        )}
+      </div>
+      {groups.length === 0 && !creating ? (
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('pages.nodes.groups.empty')} />
       ) : (
         <List

@@ -769,6 +769,8 @@ export default function ClientsPage() {
     [hydrate],
   );
 
+  const qrDisabledOf = useCallback((row: ClientRecord) => !row.inboundIds?.length, []);
+
   const onShowQr = useCallback(
     async (email: string) => {
       const row = rowsByEmail.current.get(email);
@@ -1814,6 +1816,7 @@ export default function ClientsPage() {
                               protocolColors={INBOUND_PROTOCOL_COLORS}
                               trafficDiff={trafficDiff}
                               clientSpeed={clientSpeed}
+                              qrDisabledOf={qrDisabledOf}
                               onToggleSelect={toggleSelect}
                               onToggleEnable={onToggleEnable}
                               onShowInfo={onShowInfo}

@@ -84,6 +84,7 @@ interface ClientCardProps {
   protocolColors: Record<string, string>;
   trafficDiff: number;
   speed?: ClientSpeedEntry;
+  qrDisabled: boolean;
   datepicker: 'gregorian' | 'jalalian';
   onToggleExpand: (email: string) => void;
   onToggleSelect: (email: string, checked: boolean) => void;
@@ -106,6 +107,7 @@ const ClientCard = memo(function ClientCard({
   protocolColors,
   trafficDiff,
   speed,
+  qrDisabled,
   datepicker,
   onToggleExpand,
   onToggleSelect,
@@ -229,6 +231,7 @@ const ClientCard = memo(function ClientCard({
                 },
                 {
                   key: 'qr',
+                  disabled: qrDisabled,
                   label: (
                     <>
                       <QrcodeOutlined aria-hidden /> {t('pages.clients.qrCode')}
@@ -369,6 +372,7 @@ interface ClientListProps {
   protocolColors: Record<string, string>;
   trafficDiff: number;
   clientSpeed: Record<string, ClientSpeedEntry>;
+  qrDisabledOf?: (row: ClientRecord) => boolean;
   onToggleSelect: (email: string, checked: boolean) => void;
   onToggleEnable: (row: ClientRecord, next: boolean) => void;
   onShowInfo: (email: string) => void;
@@ -380,6 +384,7 @@ interface ClientListProps {
 
 export default function ClientList({
   rows,
+  qrDisabledOf = () => false,
   bucketOf,
   selectedEmails,
   onlineOf,
@@ -433,6 +438,7 @@ export default function ClientList({
           protocolColors={protocolColors}
           trafficDiff={trafficDiff}
           speed={clientSpeed[row.email]}
+          qrDisabled={qrDisabledOf(row)}
           datepicker={datepicker}
           onToggleExpand={onToggleExpand}
           onToggleSelect={onToggleSelect}

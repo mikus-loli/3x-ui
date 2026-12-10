@@ -36,6 +36,13 @@
   color: var(--ant-color-error);
 }
 
+.probe-history-note {
+  margin: 0 0 8px;
+  color: var(--ant-color-text-tertiary);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 .probe-history-chart {
   position: relative;
 }

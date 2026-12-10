@@ -107,14 +107,16 @@ export default function NodeProbeHistory({ nodeId, hours }: NodeProbeHistoryProp
   const loading = loadedKey !== requestKey;
 
   useEffect(() => {
+    if (loading) return undefined;
     const element = wrapRef.current;
     if (!element) return undefined;
     const updateWidth = () => setWidth(Math.max(320, element.clientWidth));
     updateWidth();
+    if (typeof ResizeObserver === 'undefined') return undefined;
     const observer = new ResizeObserver(updateWidth);
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [loading]);
 
   useEffect(() => {
     let cancelled = false;
@@ -191,6 +193,7 @@ export default function NodeProbeHistory({ nodeId, hours }: NodeProbeHistoryProp
           <strong>{stats.successRate}%</strong>
         </div>
       </div>
+      <p className="probe-history-note">{t('pages.nodes.probeHistory.retention')}</p>
       <div className="probe-history-chart" onMouseLeave={() => setActive(null)}>
         <svg
           className="probe-history-svg"

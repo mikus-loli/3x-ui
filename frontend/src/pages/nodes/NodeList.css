@@ -234,3 +234,32 @@
     content: attr(data-label);
   }
 }
+
+.nodes-assign-hint {
+  margin: 10px 0 0;
+  color: var(--ant-color-text-tertiary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.node-group-create {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.node-group-create-nodes {
+  display: grid;
+  gap: 4px 12px;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  max-height: 180px;
+  overflow: auto;
+}
+
+.node-group-create-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}

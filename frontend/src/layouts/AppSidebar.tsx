@@ -59,7 +59,6 @@ const MORE_PATHS = [
   '/routing',
   '/xray',
   '/api-docs',
-  '/sponsors',
 ];
 
 function BrandMark() {

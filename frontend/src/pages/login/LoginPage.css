@@ -416,10 +416,6 @@
   margin-bottom: 0;
 }
 
-.login-sponsor {
-  margin-top: 20px;
-}
-
 /* 副标题与错误提示：TSX 使用 brand-sub / login-error，合并后补齐样式。 */
 .brand-sub {
   margin: 0;

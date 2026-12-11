@@ -267,7 +267,11 @@ export default function SettingsPage() {
                               </Space>
                             </Col>
                           )}
-                          <Col xs={24} sm={activeSlug === 'backup' ? 24 : 14} className="header-info">
+                          <Col
+                            xs={24}
+                            sm={activeSlug === 'backup' ? 24 : 14}
+                            className="header-info"
+                          >
                             <FloatButton.BackTop target={scrollTarget} visibilityHeight={200} />
                             <Alert type="warning" showIcon title={t('pages.settings.infoDesc')} />
                           </Col>

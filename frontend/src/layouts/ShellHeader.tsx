@@ -12,7 +12,12 @@ interface ShellHeaderProps {
 // glyph to the Linux and Windows operators who are most of this panel's.
 const SHORTCUT_MODIFIER = /Mac|iPhone|iPad|iPod/.test(navigator.userAgent) ? '⌘' : 'Ctrl';
 
-export default function ShellHeader({ title, isMobile, onOpenSearch, onOpenMore }: ShellHeaderProps) {
+export default function ShellHeader({
+  title,
+  isMobile,
+  onOpenSearch,
+  onOpenMore,
+}: ShellHeaderProps) {
   const { t } = useTranslation();
 
   return (
@@ -35,7 +40,9 @@ export default function ShellHeader({ title, isMobile, onOpenSearch, onOpenMore 
         >
           <span className="sidebar-command-left">
             <SearchOutlined aria-hidden className="sidebar-command-icon" />
-            <span className="sidebar-command-text">{t('commandPalette.search') || 'Search...'}</span>
+            <span className="sidebar-command-text">
+              {t('commandPalette.search') || 'Search...'}
+            </span>
           </span>
           <span className="sidebar-command-kbd" aria-hidden>
             <span className="kbd-cmd">{SHORTCUT_MODIFIER}</span>

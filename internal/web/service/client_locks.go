@@ -418,28 +418,6 @@ func dedupeSettingsClients(settings string) (string, bool) {
 	return joinSettingsClients(settings, members, kept)
 }
 
-// stripTombstonedClients drops just-deleted client entries from a node
-// snapshot's settings JSON so adopting a stale snapshot can't re-add them to
-// the central inbound while the delete tombstone is live. Returns the filtered
-// JSON and whether anything was removed.
-func stripTombstonedClients(settings string) (string, bool) {
-	members, entries, ok := splitSettingsClients(settings)
-	if !ok || len(entries) == 0 {
-		return settings, false
-	}
-	kept := make([]json.RawMessage, 0, len(entries))
-	for _, entry := range entries {
-		if c, ok := readSettingsClient(entry); ok && c.Email != "" && isClientEmailTombstoned(c.Email) {
-			continue
-		}
-		kept = append(kept, entry)
-	}
-	if len(kept) == len(entries) {
-		return settings, false
-	}
-	return joinSettingsClients(settings, members, kept)
-}
-
 // liftClientLifecycleInSettings rewrites adopted settings from master traffic
 // so a lagging node blob cannot store pre-extension expiry/enable (#6228).
 func liftClientLifecycleInSettings(settings string, trafficByEmail map[string]*xray.ClientTraffic) (string, bool) {
@@ -489,26 +467,6 @@ func liftClientLifecycleInSettings(settings string, trafficByEmail map[string]*x
 		return settings, false
 	}
 	return joinSettingsClients(settings, members, entries)
-}
-
-// settingsClientAbsoluteExpiries indexes the absolute (>0) expiryTime of every
-// client in a settings blob. Never nil, so callers can cache it per inbound.
-func settingsClientAbsoluteExpiries(settings string) map[string]int64 {
-	out := map[string]int64{}
-	_, entries, ok := splitSettingsClients(settings)
-	if !ok {
-		return out
-	}
-	for _, entry := range entries {
-		c, ok := readSettingsClient(entry)
-		if !ok || c.Email == "" {
-			continue
-		}
-		if exp, has := jsonClientInt64(c.ExpiryTime); has && exp > 0 {
-			out[c.Email] = exp
-		}
-	}
-	return out
 }
 
 // jsonClientInt64 reads a JSON number, as encoding/json would into a float64.

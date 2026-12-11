@@ -103,25 +103,6 @@ func newFakeNodeHTTP(t *testing.T) *fakeNodeHTTP {
 	return f
 }
 
-func (f *fakeNodeHTTP) setHold(v bool) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.hold = v
-}
-
-// hitCount is how many requests whose path contains pathPart reached the node.
-func (f *fakeNodeHTTP) hitCount(pathPart string) int {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	n := 0
-	for path, c := range f.hits {
-		if strings.Contains(path, pathPart) {
-			n += c
-		}
-	}
-	return n
-}
-
 // realNodeInbound creates a Node row pointing at the fake server plus one
 // inbound on it, with NO runtime override so RuntimeFor builds a real Remote.
 func realNodeInbound(t *testing.T, f *fakeNodeHTTP, port int, clients []model.Client) *model.Inbound {

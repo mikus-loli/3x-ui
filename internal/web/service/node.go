@@ -694,58 +694,6 @@ func (s *NodeService) EnsureInboundTagAllowedTx(tx *gorm.DB, nodeID int, tag str
 		Updates(map[string]any{"inbound_tags": string(buf)}).Error
 }
 
-func nodeSelectedTagSet(n *model.Node) map[string]struct{} {
-	if n == nil || n.InboundSyncMode != "selected" {
-		return nil
-	}
-	prefix := nodeTagPrefix(&n.Id)
-	allowed := make(map[string]struct{}, len(n.InboundTags)*2)
-	for _, tag := range n.InboundTags {
-		allowed[tag] = struct{}{}
-		if prefix != "" {
-			if stripped, found := strings.CutPrefix(tag, prefix); found {
-				allowed[stripped] = struct{}{}
-			} else {
-				allowed[prefix+tag] = struct{}{}
-			}
-		}
-	}
-	return allowed
-}
-
-// A deselected tag is still served by the node — FilterNodeSnapshot just stops
-// reporting it — so its absence must never be read as "the node deleted it".
-func unmanagedTagPredicate(n *model.Node) func(string) bool {
-	managed := nodeSelectedTagSet(n)
-	if managed == nil {
-		return func(string) bool { return false }
-	}
-	return func(tag string) bool {
-		_, ok := managed[tag]
-		return !ok
-	}
-}
-
-func FilterNodeSnapshot(n *model.Node, snap *runtime.TrafficSnapshot) {
-	if n == nil || snap == nil || n.InboundSyncMode != "selected" {
-		return
-	}
-	allowed := nodeSelectedTagSet(n)
-	for _, tag := range snap.ManagedAliases {
-		allowed[tag] = struct{}{}
-	}
-	filtered := make([]*model.Inbound, 0, len(snap.Inbounds))
-	for _, inbound := range snap.Inbounds {
-		if inbound == nil {
-			continue
-		}
-		if _, ok := allowed[inbound.Tag]; ok {
-			filtered = append(filtered, inbound)
-		}
-	}
-	snap.Inbounds = filtered
-}
-
 func (s *NodeService) Delete(id int) error {
 	// Order the attachment check with snapshot adoption on the shared writer.
 	if err := runSerializedTx(func(tx *gorm.DB) error {
@@ -1015,21 +963,6 @@ func (s *NodeService) NodeSyncStateContext(ctx context.Context, id int) (enabled
 		return false, "", false, 0, err
 	}
 	return row.Enable, row.Status, row.ConfigDirty, row.ConfigDirtyAt, nil
-}
-
-// IsNodePending reports whether a save targeting this node was deferred because
-// the node is unreachable right now — offline or disabled — so the edit only
-// reaches it on the next reconcile. It deliberately ignores config_dirty: that
-// flag is set on EVERY node-backed edit as the reconcile self-heal marker,
-// including edits pushed live to an online node, so keying the user-facing
-// "saved, node offline, will sync" toast off it fired the warning on every save
-// to a perfectly healthy online node.
-func (s *NodeService) IsNodePending(id int) bool {
-	enabled, status, _, _, err := s.NodeSyncState(id)
-	if err != nil {
-		return false
-	}
-	return !enabled || status != "online"
 }
 
 func nodeMetricKey(id int, metric string) string {

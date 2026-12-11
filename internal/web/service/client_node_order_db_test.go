@@ -3,11 +3,11 @@ package service
 import (
 	"testing"
 
-	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
-	"github.com/mhsanaei/3x-ui/v3/internal/web/runtime"
-	"github.com/mhsanaei/3x-ui/v3/internal/xray"
-	"github.com/mhsanaei/3x-ui/v3/internal/testpg"
 	"gorm.io/gorm"
+
+	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
+	"github.com/mhsanaei/3x-ui/v3/internal/testpg"
+	"github.com/mhsanaei/3x-ui/v3/internal/xray"
 )
 
 func setupClientNodeOrderDB(t *testing.T) {
@@ -40,16 +40,6 @@ func useOnlineTestProcess(t *testing.T) *xray.Process {
 		xrayState.mu.Unlock()
 	})
 	return process
-}
-
-func snapshotWithClients(t *testing.T, tag, settings string, stats ...xray.ClientTraffic) *runtime.TrafficSnapshot {
-	t.Helper()
-	return &runtime.TrafficSnapshot{Inbounds: []*model.Inbound{{Tag: tag, Settings: settings, ClientStats: stats}}}
-}
-
-func snapshotWithoutClients(t *testing.T, tag string) *runtime.TrafficSnapshot {
-	t.Helper()
-	return snapshotWithClients(t, tag, `{"clients":[]}`)
 }
 
 func groupedRecoveryClient(email string) model.Client {

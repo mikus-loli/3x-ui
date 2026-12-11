@@ -1865,8 +1865,6 @@ var hostBoundSettingKeys = []string{
 	"subListen", "subDomain", "subPort", "subCertFile", "subKeyFile", "subURI", "subJsonURI",
 	"secret", "panelGuid",
 	"networkTrafficMode", "networkTrafficInterface",
-	"nodeMtlsCaCertPem", "nodeMtlsCaKeyPem", "nodeMtlsClientCertPem",
-	"nodeMtlsClientKeyPem", "nodeMtlsClientCertSha256", "nodeMtlsClientCAPem",
 }
 
 // hostBoundSnapshot records this machine's values, and just as importantly
@@ -1911,11 +1909,6 @@ func restoreHostBoundSettingsOn(db *gorm.DB, snap hostBoundSnapshot) {
 	}
 	for _, key := range hostBoundSettingKeys {
 		if _, had := snap.present[key]; !had {
-			// Absent because it is minted on demand, not because a default applied:
-			// the imported copy is the only one that exists, so keep it (#6227).
-			if lazilyMintedSettingKeys[key] {
-				continue
-			}
 			if err := db.Where("key = ?", key).Delete(&model.Setting{}).Error; err != nil {
 				logger.Warningf("Import: could not drop imported setting %q: %v", key, err)
 			} else {
@@ -1929,16 +1922,6 @@ func restoreHostBoundSettingsOn(db *gorm.DB, snap hostBoundSnapshot) {
 			logger.Warningf("Import: could not restore setting %q for this machine: %v", key, err)
 		}
 	}
-}
-
-// Minted on demand, so a fresh install has no row: dropping the imported copy
-// would destroy the only one that exists, CA private key included.
-var lazilyMintedSettingKeys = map[string]bool{
-	"nodeMtlsCaCertPem":     true,
-	"nodeMtlsCaKeyPem":      true,
-	"nodeMtlsClientCertPem": true,
-	"nodeMtlsClientKeyPem":  true,
-	"nodeMtlsClientCAPem":   true,
 }
 
 var databaseImportMu sync.Mutex

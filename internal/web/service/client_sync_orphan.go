@@ -17,31 +17,6 @@ import (
 // Attaching it again inside this window, by a merge or an admin, clears the mark.
 const syncOrphanReapGrace = 15 * time.Minute
 
-// A traffic row with no clients row behind it is drift the orphan sweep will
-// never mark, so it stays on the old delete-immediately path.
-func clientRecordExists(tx *gorm.DB, email string) bool {
-	var n int64
-	if err := tx.Model(&model.ClientRecord{}).Where("email = ?", email).Count(&n).Error; err != nil {
-		return false
-	}
-	return n > 0
-}
-
-func markDetachedSyncOrphans(tx *gorm.DB, ids []int, nodeID int, nowMs int64) (bool, error) {
-	marked := false
-	for _, batch := range chunkInts(ids, sqlInChunk) {
-		result := tx.Model(&model.ClientRecord{}).
-			Where("id IN ? AND email <> '' AND sync_orphaned_at = 0", batch).
-			Where("NOT EXISTS (SELECT 1 FROM client_inbounds WHERE client_inbounds.client_id = clients.id)").
-			Updates(map[string]any{"sync_orphaned_at": nowMs, "sync_orphaned_by": nodeID})
-		if result.Error != nil {
-			return false, result.Error
-		}
-		marked = marked || result.RowsAffected > 0
-	}
-	return marked, nil
-}
-
 // A client that is attached again is not orphaned, whatever an earlier merge
 // concluded — this is what makes a bad merge recoverable instead of fatal.
 func clearSyncOrphanMarks(tx *gorm.DB, ids []int) error {

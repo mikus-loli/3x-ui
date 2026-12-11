@@ -6,8 +6,6 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/google/uuid"
-
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/runtime"
@@ -97,14 +95,6 @@ func useTestRuntimeManager(t *testing.T) *runtime.Manager {
 	return mgr
 }
 
-// panicNodeRuntime panics on the per-client push, standing in for a bug in the
-// apply path that would otherwise unwind straight out of a fanout goroutine.
-type panicNodeRuntime struct{ fakeNodeRuntime }
-
-func (p *panicNodeRuntime) AddClient(context.Context, *model.Inbound, model.Client) (runtime.ClientApplyResult, error) {
-	panic("boom from node runtime")
-}
-
 // setupNodeRuntime wires an online node + a fake runtime override so a test can
 // drive the service node-dispatch path without a network node.
 func setupNodeRuntime(t *testing.T) (int, *fakeNodeRuntime) {
@@ -139,14 +129,6 @@ func nodeInbound(t *testing.T, nodeID, port int, clients []model.Client) *model.
 		t.Fatalf("seed SyncInbound: %v", err)
 	}
 	return ib
-}
-
-func makeNodeClients(n int) []model.Client {
-	out := make([]model.Client, n)
-	for i := range n {
-		out[i] = model.Client{ID: uuid.NewString(), Email: fmt.Sprintf("nu-%05d@x", i), Enable: true}
-	}
-	return out
 }
 
 func fanoutNodeInbounds(t *testing.T, mgr *runtime.Manager, rt runtime.Runtime, n int, basePort int) []int {

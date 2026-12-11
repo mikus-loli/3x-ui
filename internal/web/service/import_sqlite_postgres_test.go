@@ -34,9 +34,6 @@ func sqliteImportHostValues(machine string) map[string]string {
 		"subCertFile": "/" + machine + "/sub.crt", "subKeyFile": "/" + machine + "/sub.key",
 		"subURI": "https://" + machine + ".example/sub/", "subJsonURI": "https://" + machine + ".example/json/",
 		"secret": machine + "-secret", "panelGuid": machine + "-guid",
-		"nodeMtlsCaCertPem": machine + "-ca-cert", "nodeMtlsCaKeyPem": machine + "-ca-key",
-		"nodeMtlsClientCertPem": machine + "-client-cert", "nodeMtlsClientKeyPem": machine + "-client-key",
-		"nodeMtlsClientCertSha256": machine + "-client-sha", "nodeMtlsClientCAPem": machine + "-client-ca",
 	}
 }
 
@@ -170,8 +167,8 @@ func TestImportSQLiteIntoPostgresHostSettings(t *testing.T) {
 					local := sqliteImportHostValues("destination")
 					switch profile {
 					case "sparse":
-						local["webCertFile"], local["nodeMtlsClientKeyPem"] = "", ""
-						for _, key := range []string{"webKeyFile", "subListen", "nodeMtlsClientCertSha256", "nodeMtlsCaCertPem", "nodeMtlsCaKeyPem", "nodeMtlsClientCAPem"} {
+						local["webCertFile"] = ""
+						for _, key := range []string{"webKeyFile", "subListen"} {
 							delete(local, key)
 						}
 					case "absent":
@@ -222,11 +219,6 @@ func TestImportSQLiteIntoPostgresHostSettings(t *testing.T) {
 						}
 						if keep {
 							want = maps.Clone(local)
-							for _, key := range []string{"nodeMtlsCaCertPem", "nodeMtlsCaKeyPem", "nodeMtlsClientCertPem", "nodeMtlsClientKeyPem", "nodeMtlsClientCAPem"} {
-								if _, exists := local[key]; !exists {
-									want[key] = sourceValues[key]
-								}
-							}
 						}
 					}
 					var settings []model.Setting

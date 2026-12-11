@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
-	"github.com/mhsanaei/3x-ui/v3/internal/web/runtime"
 )
 
 func TestNormalizeBasePath(t *testing.T) {
@@ -142,74 +141,5 @@ func TestNodeService_NormalizeInboundSelection(t *testing.T) {
 	}
 	if len(n.InboundTags) != 2 || n.InboundTags[0] != "alpha" || n.InboundTags[1] != "beta" {
 		t.Fatalf("InboundTags = %#v, want [alpha beta]", n.InboundTags)
-	}
-}
-
-func TestFilterNodeSnapshot(t *testing.T) {
-	snapshot := func() *runtime.TrafficSnapshot {
-		return &runtime.TrafficSnapshot{Inbounds: []*model.Inbound{
-			{Tag: "alpha"},
-			{Tag: "beta"},
-			{Tag: "gamma"},
-		}}
-	}
-
-	all := snapshot()
-	FilterNodeSnapshot(&model.Node{InboundSyncMode: "all"}, all)
-	if len(all.Inbounds) != 3 {
-		t.Fatalf("all mode kept %d inbounds, want 3", len(all.Inbounds))
-	}
-
-	selected := snapshot()
-	FilterNodeSnapshot(&model.Node{
-		InboundSyncMode: "selected",
-		InboundTags:     []string{"beta"},
-	}, selected)
-	if len(selected.Inbounds) != 1 || selected.Inbounds[0].Tag != "beta" {
-		t.Fatalf("selected mode produced %#v, want only beta", selected.Inbounds)
-	}
-
-	none := snapshot()
-	FilterNodeSnapshot(&model.Node{InboundSyncMode: "selected"}, none)
-	if len(none.Inbounds) != 0 {
-		t.Fatalf("empty selection kept %d inbounds, want 0", len(none.Inbounds))
-	}
-}
-
-func TestFilterNodeSnapshotMatchesPrefixedSelectedTag(t *testing.T) {
-	snap := &runtime.TrafficSnapshot{Inbounds: []*model.Inbound{
-		{Tag: "in-100-tcp"},
-		{Tag: "in-443-tcp"},
-	}}
-	FilterNodeSnapshot(&model.Node{
-		Id:              5,
-		InboundSyncMode: "selected",
-		InboundTags:     []string{"in-100-tcp", "n5-in-443-tcp"},
-	}, snap)
-
-	kept := make(map[string]bool, len(snap.Inbounds))
-	for _, ib := range snap.Inbounds {
-		kept[ib.Tag] = true
-	}
-	if !kept["in-443-tcp"] {
-		t.Fatalf("node-side tag in-443-tcp filtered out despite the prefixed central tag being selected; kept=%v", kept)
-	}
-	if !kept["in-100-tcp"] {
-		t.Fatalf("bare selected tag in-100-tcp was dropped; kept=%v", kept)
-	}
-}
-
-func TestFilterNodeSnapshotKeepsAdoptedAlias(t *testing.T) {
-	snap := &runtime.TrafficSnapshot{
-		Inbounds:       []*model.Inbound{{Tag: "deployed-alias"}, {Tag: "unmanaged"}},
-		ManagedAliases: []string{"deployed-alias"},
-	}
-	FilterNodeSnapshot(&model.Node{
-		InboundSyncMode: "selected",
-		InboundTags:     []string{"desired-name"},
-	}, snap)
-
-	if len(snap.Inbounds) != 1 || snap.Inbounds[0].Tag != "deployed-alias" {
-		t.Fatalf("filtered snapshot = %#v, want adopted alias only", snap.Inbounds)
 	}
 }

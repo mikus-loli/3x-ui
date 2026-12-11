@@ -81,7 +81,3 @@ type UserBatchRuntime interface {
 	AddUsers(ctx context.Context, ib *model.Inbound, ops []UserAddOp) []error
 	RemoveUsers(ctx context.Context, ib *model.Inbound, emails []string) []error
 }
-
-// DepletionSessionDropper coalesces remote client-depletion session drops on capable nodes.
-type DepletionSessionDropper interface {
-}

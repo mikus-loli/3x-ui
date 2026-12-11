@@ -268,6 +268,15 @@ func TestAgentSyncDeliversRestartCommandAndMarksDirty(t *testing.T) {
 	if stored.Status != "online" || stored.LastHeartbeat == 0 {
 		t.Fatalf("sync did not record a heartbeat: status=%q last=%d", stored.Status, stored.LastHeartbeat)
 	}
+	if _, err := (&AgentService{}).Sync(&AgentSyncRequest{NodeId: node.Id, Guid: enrolled.Guid, LatencyMs: 37}, enrolled.Secret); err != nil {
+		t.Fatalf("sync with latency: %v", err)
+	}
+	if err := database.GetDB().First(&stored, node.Id).Error; err != nil {
+		t.Fatalf("reload node latency: %v", err)
+	}
+	if stored.LatencyMs != 37 {
+		t.Fatalf("node latency = %d, want 37", stored.LatencyMs)
+	}
 }
 
 func TestAgentSyncRejectsWrongSecret(t *testing.T) {

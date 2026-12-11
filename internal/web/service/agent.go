@@ -164,7 +164,7 @@ func (s *AgentService) Sync(req *AgentSyncRequest, secret string) (*AgentSyncRes
 	meta := map[string]any{
 		"status":         "online",
 		"last_heartbeat": now.Unix(),
-		"latency_ms":     0,
+		"latency_ms":     clampLatencyMs(req.LatencyMs),
 		"agent_version":  truncateAgentField(req.Version, 64),
 		"agent_os":       truncateAgentField(req.OS, 32),
 		"agent_arch":     truncateAgentField(req.Arch, 32),
@@ -353,6 +353,16 @@ func clampPercent(value float64) float64 {
 	}
 	if value > 100 {
 		return 100
+	}
+	return value
+}
+
+func clampLatencyMs(value int64) int64 {
+	if value < 0 {
+		return 0
+	}
+	if value > 60_000 {
+		return 60_000
 	}
 	return value
 }

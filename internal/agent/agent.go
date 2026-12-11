@@ -30,6 +30,7 @@ type Agent struct {
 	lastFailedRevision string
 	lastFailedAt       time.Time
 	lastXrayError      string
+	lastLatency        time.Duration
 	interval           time.Duration
 }
 
@@ -179,13 +180,16 @@ func (a *Agent) syncOnce(ctx context.Context) error {
 		UptimeSecs:      uptime,
 		NetUp:           netUp,
 		NetDown:         netDown,
+		LatencyMs:       roundUpLatencyMs(a.lastLatency),
 		Sample:          sample,
 		AckedCommandIds: append([]int64(nil), a.ackedCommands...),
 	}
+	syncStarted := time.Now()
 	response, err := a.api.Sync(ctx, a.st.Secret, request)
 	if err != nil {
 		return err
 	}
+	a.lastLatency = time.Since(syncStarted)
 	if sample != nil && response.AckedSampleId >= sample.Id {
 		a.st.LastSampleId = sample.Id
 		a.st.PendingSample = nil
@@ -208,6 +212,14 @@ func (a *Agent) syncOnce(ctx context.Context) error {
 	// Acked ids travel with the next request; a lost response simply replays them.
 	a.ackedCommands = a.ackedCommands[:0]
 	return a.st.save(a.cfg.statePath())
+}
+
+// A sub-millisecond loopback round-trip would otherwise report as 0 ("unknown").
+func roundUpLatencyMs(d time.Duration) int64 {
+	if d <= 0 {
+		return 0
+	}
+	return int64((d + time.Millisecond - 1) / time.Millisecond)
 }
 
 func (a *Agent) applyConfig(response *agentproto.SyncResponse) {

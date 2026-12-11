@@ -65,6 +65,8 @@ type SyncRequest struct {
 	UptimeSecs      uint64  `json:"uptimeSecs"`
 	NetUp           uint64  `json:"netUp"`
 	NetDown         uint64  `json:"netDown"`
+	// Latency of the previous sync round-trip to the panel, reported one cycle late.
+	LatencyMs       int64   `json:"latencyMs,omitempty"`
 	Sample          *Sample `json:"sample,omitempty"`
 	AckedCommandIds []int64 `json:"ackedCommandIds,omitempty"`
 }

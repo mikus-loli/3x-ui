@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/agentproto"
 )
@@ -116,5 +117,22 @@ func TestLoadStateMissingFileStartsUnenrolled(t *testing.T) {
 	}
 	if state.NodeId != 0 || state.Secret != "" {
 		t.Fatalf("missing state = %+v, want zero value", state)
+	}
+}
+
+func TestRoundUpLatencyMs(t *testing.T) {
+	cases := []struct {
+		d    time.Duration
+		want int64
+	}{
+		{0, 0},
+		{time.Nanosecond, 1},
+		{time.Millisecond, 1},
+		{time.Millisecond + time.Nanosecond, 2},
+	}
+	for _, tc := range cases {
+		if got := roundUpLatencyMs(tc.d); got != tc.want {
+			t.Fatalf("roundUpLatencyMs(%v) = %d, want %d", tc.d, got, tc.want)
+		}
 	}
 }

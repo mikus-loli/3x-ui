@@ -105,6 +105,9 @@ type Status struct {
 		ErrorMsg string       `json:"errorMsg"`
 		Version  string       `json:"version"`
 	} `json:"xray"`
+	// MasterOnly marks a control-plane panel with no local core, so the UI can
+	// hide restart/stop controls that would only fail.
+	MasterOnly bool `json:"masterOnly"`
 	// AmneziaWG gates the overview's AmneziaWG log view: Configured stays true
 	// while an inbound exists but its embedded interface isn't up yet, which
 	// is exactly when that view's event lines are worth reading.
@@ -664,7 +667,8 @@ func (s *ServerService) publicIPs() (ipv4 string, ipv6 string) {
 func (s *ServerService) GetStatus(lastStatus *Status) *Status {
 	now := time.Now()
 	status := &Status{
-		T: now,
+		T:          now,
+		MasterOnly: config.MasterOnly(),
 	}
 
 	scoped, scopeErr := s.lxcMetrics.Read(now)

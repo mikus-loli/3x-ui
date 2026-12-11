@@ -39,6 +39,7 @@ export const XrayInfoSchema = z
 export const StatusSchema = z.object({
   networkInterface: NetworkTrafficSelectionSchema.optional(),
   resourceScope: z.string().optional(),
+  masterOnly: z.boolean().optional(),
   unavailableMetrics: z.array(z.string()).optional(),
   cpu: z.number().optional(),
   cpuCores: z.number().optional(),

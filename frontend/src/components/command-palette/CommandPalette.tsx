@@ -37,6 +37,7 @@ import { ClipboardManager, HttpUtil, SizeFormatter } from '@/utils';
 import { activateOnKey } from '@/utils/a11y';
 import { useInboundOptions } from '@/api/queries/useInboundOptions';
 import { useAllSettings } from '@/api/queries/useAllSettings';
+import { useStatusQuery } from '@/api/queries/useStatusQuery';
 import { themeModeKey, useTheme } from '@/hooks/useTheme';
 import { PANEL_ROUTES } from '@/routes/panelRoutes';
 import type { ClientRecord, InboundOption } from '@/schemas/client';
@@ -94,6 +95,7 @@ export default function CommandPalette() {
   const { mode, isDark, isUltra, cycleTheme: advanceTheme, antdThemeConfig } = useTheme();
   const { isOpen, close } = useCommandPalette();
   const { allSetting } = useAllSettings();
+  const { status } = useStatusQuery();
   const { data: inbounds = [] } = useInboundOptions();
 
   const [query, setQuery] = useState('');
@@ -538,15 +540,19 @@ export default function CommandPalette() {
       });
 
     const actions: PaletteItem[] = [
-      {
-        id: 'act-restart-xray',
-        category: 'actions',
-        title: t('commandPalette.restartXray'),
-        subtitle: t('pages.index.restartXray'),
-        keywords: ['restart', 'xray restart', 'reboot xray'],
-        icon: <ReloadOutlined aria-hidden style={{ color: '#faad14' }} />,
-        action: restartXray,
-      },
+      ...(status.masterOnly
+        ? []
+        : [
+            {
+              id: 'act-restart-xray',
+              category: 'actions' as const,
+              title: t('commandPalette.restartXray'),
+              subtitle: t('pages.index.restartXray'),
+              keywords: ['restart', 'xray restart', 'reboot xray'],
+              icon: <ReloadOutlined aria-hidden style={{ color: '#faad14' }} />,
+              action: restartXray,
+            },
+          ]),
       {
         id: 'act-cycle-theme',
         category: 'actions',
@@ -594,6 +600,7 @@ export default function CommandPalette() {
     return list;
   }, [
     query,
+    status.masterOnly,
     clientSearch,
     inbounds,
     mode,

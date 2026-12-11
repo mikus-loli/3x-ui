@@ -67,7 +67,10 @@ export interface AmneziaWGInfo {
   running: boolean;
 }
 
-interface StatusInput extends Pick<ParsedStatusInput, 'resourceScope' | 'unavailableMetrics'> {
+interface StatusInput extends Pick<
+  ParsedStatusInput,
+  'resourceScope' | 'unavailableMetrics' | 'masterOnly'
+> {
   networkInterface?: ParsedStatusInput['networkInterface'];
   cpu?: number;
   cpuCores?: number;
@@ -92,6 +95,7 @@ interface StatusInput extends Pick<ParsedStatusInput, 'resourceScope' | 'unavail
 export class Status {
   networkInterface: ParsedStatusInput['networkInterface'];
   resourceScope = '';
+  masterOnly = false;
   unavailableMetrics: string[] = [];
 
   metricAvailable(metric: string): boolean {
@@ -121,6 +125,7 @@ export class Status {
     if (data == null) return;
 
     this.resourceScope = data.resourceScope ?? '';
+    this.masterOnly = data.masterOnly ?? false;
     this.networkInterface = data.networkInterface;
     this.unavailableMetrics = data.unavailableMetrics ?? [];
     this.cpu = new CurTotal(data.cpu ?? 0, 100);

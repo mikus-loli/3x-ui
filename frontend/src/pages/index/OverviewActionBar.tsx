@@ -80,6 +80,7 @@ export default function OverviewActionBar({
   const hasVersion = !!status.xray.version && status.xray.version !== 'Unknown';
   const size = isMobile ? ('small' as const) : ('middle' as const);
   const isStopped = status.xray.state === 'stop';
+  const masterOnly = status.masterOnly;
 
   const primaryAction: BarAction = {
     key: 'restart',
@@ -155,13 +156,17 @@ export default function OverviewActionBar({
   ];
 
   const secondaryMenu: MenuProps = {
-    items: secondaryActions.map((action) => ({
-      key: action.key,
-      icon: action.icon,
-      label: action.text,
-      danger: action.danger,
-      disabled: action.disabled,
-    })),
+    items: secondaryActions
+      .filter(
+        (action) => !masterOnly || !['stop', 'accessLogs', 'amneziawgLogs'].includes(action.key),
+      )
+      .map((action) => ({
+        key: action.key,
+        icon: action.icon,
+        label: action.text,
+        danger: action.danger,
+        disabled: action.disabled,
+      })),
     onClick: ({ key }) => {
       secondaryActions.find((action) => action.key === key)?.onClick();
     },
@@ -184,15 +189,16 @@ export default function OverviewActionBar({
   return (
     <div className="ov-bar">
       {modalContextHolder}
-      {status.xray.errorMsg ? (
-        <Tooltip title={<span className="ov-error-detail">{status.xray.errorMsg}</span>}>
-          {statePill}
-        </Tooltip>
-      ) : (
-        statePill
-      )}
+      {!masterOnly &&
+        (status.xray.errorMsg ? (
+          <Tooltip title={<span className="ov-error-detail">{status.xray.errorMsg}</span>}>
+            {statePill}
+          </Tooltip>
+        ) : (
+          statePill
+        ))}
 
-      {status.xray.state === 'running' && status.xray.errorMsg ? (
+      {!masterOnly && status.xray.state === 'running' && status.xray.errorMsg ? (
         <Tooltip title={<span className="ov-error-detail">{status.xray.errorMsg}</span>}>
           <Tag color="error">{t('pages.index.xrayStatusError')}</Tag>
         </Tooltip>
@@ -213,17 +219,19 @@ export default function OverviewActionBar({
       ) : null}
 
       <div className="ov-bar-actions">
-        <Tooltip title={primaryAction.hint}>
-          <Button
-            type="primary"
-            size={size}
-            icon={primaryAction.icon}
-            aria-label={primaryAction.text}
-            onClick={primaryAction.onClick}
-          >
-            {isMobile ? undefined : primaryAction.text}
-          </Button>
-        </Tooltip>
+        {!masterOnly && (
+          <Tooltip title={primaryAction.hint}>
+            <Button
+              type="primary"
+              size={size}
+              icon={primaryAction.icon}
+              aria-label={primaryAction.text}
+              onClick={primaryAction.onClick}
+            >
+              {isMobile ? undefined : primaryAction.text}
+            </Button>
+          </Tooltip>
+        )}
         <Dropdown menu={secondaryMenu} trigger={['click']} placement="bottomRight">
           <Button
             type="text"
@@ -234,16 +242,20 @@ export default function OverviewActionBar({
             {isMobile ? undefined : t('pages.settings.actions')}
           </Button>
         </Dropdown>
-        <span className="ov-bar-sep" />
-        <Button
-          type="text"
-          size={size}
-          icon={<AreaChartOutlined aria-hidden />}
-          aria-label={t('pages.index.xrayMetricsTitle')}
-          onClick={onOpenXrayMetrics}
-        >
-          {isMobile ? undefined : t('pages.index.xrayMetricsTitle')}
-        </Button>
+        {!masterOnly && (
+          <>
+            <span className="ov-bar-sep" />
+            <Button
+              type="text"
+              size={size}
+              icon={<AreaChartOutlined aria-hidden />}
+              aria-label={t('pages.index.xrayMetricsTitle')}
+              onClick={onOpenXrayMetrics}
+            >
+              {isMobile ? undefined : t('pages.index.xrayMetricsTitle')}
+            </Button>
+          </>
+        )}
       </div>
     </div>
   );

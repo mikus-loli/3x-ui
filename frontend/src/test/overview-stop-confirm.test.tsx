@@ -13,15 +13,23 @@ function renderBar(
   {
     onStopXray = noop,
     onRestartXray = noop,
-  }: { onStopXray?: () => void; onRestartXray?: () => void } = {},
+    masterOnly = false,
+    accessLogEnable = false,
+  }: {
+    onStopXray?: () => void;
+    onRestartXray?: () => void;
+    masterOnly?: boolean;
+    accessLogEnable?: boolean;
+  } = {},
 ) {
   const status = new Status();
   status.xray.state = state;
+  status.masterOnly = masterOnly;
   renderWithProviders(
     <OverviewActionBar
       status={status}
       isMobile={false}
-      accessLogEnable={false}
+      accessLogEnable={accessLogEnable}
       latestVersion="v3.10.1"
       updateAvailable={false}
       onStopXray={onStopXray}
@@ -63,6 +71,23 @@ describe('OverviewActionBar stop confirmation', () => {
     const confirm = await screen.findAllByRole('button', { name: 'Stop Xray' });
     fireEvent.click(confirm.at(-1)!);
     await waitFor(() => expect(onStopXray).toHaveBeenCalledOnce());
+  });
+});
+
+// A master-only panel has no local core: restart/stop can only fail, and the
+// status pill would read as a broken Xray instead of "not applicable".
+describe('OverviewActionBar master-only panel', () => {
+  it('hides the local core pill and controls', async () => {
+    renderBar('stop', { masterOnly: true, accessLogEnable: true });
+
+    expect(screen.queryByText(/^Xray ·/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Restart' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Xray Metrics' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Actions' }));
+    expect(screen.queryAllByRole('menuitem', { name: 'Stop' })).toHaveLength(0);
+    expect(await screen.findByRole('menuitem', { name: 'Logs' })).toBeTruthy();
   });
 });
 

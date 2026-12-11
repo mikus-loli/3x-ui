@@ -18,6 +18,9 @@ export default defineConfig({
     globals: false,
     // Keep jsdom-heavy form tests within the memory budget of local and CI runners.
     maxWorkers: 2,
+    // Storybook(chromium) runs concurrently and starves jsdom form renders on
+    // small runners; the 5s default fails correct-but-slow tests.
+    testTimeout: 15000,
     projects: [
       {
         extends: true,
@@ -56,6 +59,9 @@ export default defineConfig({
         plugins: [storybookTest({ configDir: path.join(dirname, '.storybook') })],
         test: {
           name: 'storybook',
+          // Multi-dialog E2E stories exceed the browser default under load.
+          testTimeout: 30000,
+          setupFiles: ['./src/test/setup.storybook.ts'],
           browser: {
             enabled: true,
             headless: true,

@@ -134,7 +134,9 @@ export const CrossPageExport: Story = {
     const last = await canvas.findByRole('row', { name: /client-11@example.test/ });
     await userEvent.click(within(last).getByRole('checkbox'));
 
-    await userEvent.click(canvas.getByRole('button', { name: /^more$/i }));
+    // The page toolbar has its own "more" menu; this is the bulk bar's.
+    const bulkBar = await canvas.findByRole('region', { name: /selected/i });
+    await userEvent.click(within(bulkBar).getByRole('button', { name: /^more$/i }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Sub links' }));
     const dialog = within(await screen.findByRole('dialog'));
     await waitFor(async () => {
@@ -337,7 +339,7 @@ async function assertTableFitsWithoutOverflow(canvasElement: HTMLElement) {
 export const DesktopLayoutFit: Story = {
   parameters: { a11y: { disable: true } },
   render: () => <Fixture width={1920} />,
-  beforeEach: () => mockWorstCaseClientsApi(true),
+  beforeEach: () => mockWorstCaseClientsApi(false),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText(WORST_CASE_CLIENTS[0]!.email);
@@ -359,7 +361,7 @@ export const DesktopLayoutFit: Story = {
 export const DesktopLayoutFitCollapsed1536: Story = {
   parameters: { a11y: { disable: true } },
   render: () => <Fixture width={1536} />,
-  beforeEach: () => mockWorstCaseClientsApi(false),
+  beforeEach: () => mockWorstCaseClientsApi(true),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText(WORST_CASE_CLIENTS[0]!.email);

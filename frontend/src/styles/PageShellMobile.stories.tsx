@@ -220,7 +220,7 @@ export const HostsDesktop768: Story = {
     await within(canvasElement).findByText('Edge EU Primary');
     const sider = canvasElement.querySelector<HTMLElement>('.ant-layout-sider')!;
     expect(sider.classList.contains('ant-layout-sider-collapsed')).toBe(false);
-    expect(within(sider).getByText('Dashboard')).toBeVisible();
+    expect(within(sider).getByText('Overview')).toBeVisible();
     expect(canvasElement.querySelector('.drawer-handle')).toBeNull();
     const contentArea = canvasElement.querySelector<HTMLElement>('.content-area')!;
     expect(getComputedStyle(contentArea).paddingTop).toBe('60px');

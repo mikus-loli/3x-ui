@@ -81,8 +81,8 @@ it('uses the network-card selector to update all chart summaries and save the ra
   }
   expect(chart).toHaveBeenCalledWith([34], [35]);
 
-  fireEvent.click(screen.getByRole('button', { name: 'Actions' }));
-  expect(await screen.findByRole('menuitem', { name: 'Xray Metrics' })).toBeTruthy();
+  // "Xray Metrics" is a standalone action-bar button, not an Actions-menu item.
+  expect(await screen.findByRole('button', { name: 'Xray Metrics' })).toBeTruthy();
 }, 15000);
 
 it.each([5, 30, 60, 360, 720])(

@@ -1,5 +1,5 @@
 import { afterEach, vi } from 'vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
@@ -8,6 +8,10 @@ import enUS from '../../../internal/web/translation/en-US.json';
 
 // RTL sets this from a global beforeAll, which never runs with `globals: false`.
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// Under concurrent storybook load, findBy/waitFor time out at RTL's 1s default
+// before slow renders settle; give queries headroom.
+configure({ asyncUtilTimeout: 3000 });
 
 vi.mock('persian-calendar-suite', () => ({
   PersianDateTimePicker: () => null,

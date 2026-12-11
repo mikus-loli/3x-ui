@@ -94,7 +94,7 @@ export default function CommandPalette() {
   const { mode, isDark, isUltra, cycleTheme: advanceTheme, antdThemeConfig } = useTheme();
   const { isOpen, close } = useCommandPalette();
   const { allSetting } = useAllSettings();
-  const { status } = useStatusQuery();
+  const { status, fetched: statusFetched } = useStatusQuery();
   const { data: inbounds = [] } = useInboundOptions();
 
   const [query, setQuery] = useState('');
@@ -539,7 +539,7 @@ export default function CommandPalette() {
       });
 
     const actions: PaletteItem[] = [
-      ...(status.masterOnly
+      ...(status.masterOnly || !statusFetched
         ? []
         : [
             {
@@ -600,6 +600,7 @@ export default function CommandPalette() {
   }, [
     query,
     status.masterOnly,
+    statusFetched,
     clientSearch,
     inbounds,
     mode,

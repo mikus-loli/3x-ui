@@ -2460,7 +2460,7 @@ export const sections: readonly Section[] = [
         method: 'POST',
         path: '/panel/api/nodes/restartXray/:id',
         summary:
-          'Restart Xray on one enabled, directly configured node. Active Xray connections are interrupted. Uses the node runtime and accepts admin, node-admin or node-sync credentials on the node. A stale heartbeat does not prevent the request.',
+          'Queue an Xray restart command for an agent node. The agent runs it on its next sync; active connections are interrupted. Requires panel admin.',
         params: [{ name: 'id', in: 'path', type: 'number', desc: 'Node ID.' }],
       },
       {

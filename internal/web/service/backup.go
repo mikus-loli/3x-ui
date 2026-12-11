@@ -227,7 +227,7 @@ func (s *BackupService) createBackupLocked() (BackupFile, error) {
 	defer release()
 
 	dir := backupDirectory()
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return BackupFile{}, err
 	}
 	path, err := nextBackupPath(dir, time.Now())
@@ -235,6 +235,10 @@ func (s *BackupService) createBackupLocked() (BackupFile, error) {
 		return BackupFile{}, err
 	}
 	if err := database.BackupSQLite(path); err != nil {
+		return BackupFile{}, err
+	}
+	// Backups carry the same secrets as the live store, which is 0600.
+	if err := os.Chmod(path, 0o600); err != nil {
 		return BackupFile{}, err
 	}
 	info, err := os.Stat(path)

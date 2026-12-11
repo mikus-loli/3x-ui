@@ -119,8 +119,8 @@ git push fork custom/spike
 
 ## 已知限制
 
-- 没有配置 CI secrets：`.github/workflows/` 保持上游原样，`release.yml` / `docker.yml`
-  不会产出本 fork 的二进制或镜像，需要本地构建。
+- 未配置发布仓库 secrets：`release.yml` 会构建并打包 `xui-agent`，但镜像仍需本地
+  构建推送；`docker.yml` 保持上游行为。
 - 本机构建只覆盖当前架构（amd64）；没有交叉编译工具链，不能直接产出 arm64 / armv7
   二进制，需使用 `docker buildx` 或上游 CI。
 - 面板内更新与上游安装脚本会覆盖定制，见“部署与回滚”。
@@ -128,7 +128,12 @@ git push fork custom/spike
 - 未验证上游全部 CI 场景（PostgreSQL、xray-e2e 等）；本地新增 Go 单测覆盖
   节点分组/排序/备份，前端有 vitest 用例，但只在本机跑过 `go test`、
   `vitest`、`tsc`、`eslint`，未在 CI 复现。
-- 上游赞助内容的数据仍随代码保留，仅控制台和登录页不渲染。
+- 上游赞助商数据、接口、组件与 14 语言文案已整体移除，面板与登录页不再出现赞助位。
+- 面板已改为 Agent-only 控制面：默认 `XUI_MASTER_ONLY=true`，不启动本地 Xray，
+  不能创建本地入站；需要本地面板时显式设为 `false`。
+- 每客户端 IP 限制与 Fail2ban 只作用于本地核入站（`XUI_MASTER_ONLY=false` 或
+  panel host 上运行的本地入站）；Agent 节点没有来源 IP 数据，不支持该能力。
+- Agent 通道暂无端到端自动化（仅 Go 单测），且节点 secret 轮换需要重新 enroll。
 - 新增 i18n key 中约 37/80 在非中文语言仍为英文占位（键集合已与 `en-US` 对齐，
   不会回退到英文资源，但非英文用户会看到英文片段）。
 - 本地开发时面板默认监听 `*:2053`；对外部署应放在反代/防火墙之后，或改监听地址。

@@ -41,7 +41,6 @@ export function useAgentNodeMutations() {
         name: values.name.trim(),
         remark: values.remark?.trim() || '',
         groupName: values.groupName?.trim() || '',
-        enable: true,
       }),
     onSuccess: (msg) => {
       if (msg?.success) invalidate();
@@ -62,5 +61,6 @@ export function useAgentNodeMutations() {
     createAgent: (values: AgentNodeFormValues) => createMut.mutateAsync(values),
     updateAgent: (id: number, values: AgentNodeFormValues) => updateMut.mutateAsync({ id, values }),
     issueAgentToken: (id: number) => tokenMut.mutateAsync(id),
+    resetAgentToken: () => tokenMut.reset(),
   };
 }

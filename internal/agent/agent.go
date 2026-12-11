@@ -113,6 +113,11 @@ func (a *Agent) enroll(ctx context.Context) error {
 	a.st.NodeId = response.NodeId
 	a.st.Guid = response.Guid
 	a.st.Secret = response.Secret
+	// A fresh credential starts a new sample epoch on both sides; carrying an
+	// unacked sample across it would re-bill traffic the panel already reset.
+	a.st.PendingSample = nil
+	a.st.LastSampleId = 0
+	a.st.Counters = nil
 	if response.SyncIntervalSecs > 0 {
 		a.interval = time.Duration(response.SyncIntervalSecs) * time.Second
 	}
@@ -185,7 +190,7 @@ func (a *Agent) syncOnce(ctx context.Context) error {
 		AckedCommandIds: append([]int64(nil), a.ackedCommands...),
 	}
 	syncStarted := time.Now()
-	response, err := a.api.Sync(ctx, a.st.Secret, request)
+	response, err := a.api.Sync(ctx, a.st.Secret, a.st.NodeId, request)
 	if err != nil {
 		return err
 	}

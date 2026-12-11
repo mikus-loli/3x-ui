@@ -33,11 +33,9 @@ _openapi:
       title: Pause or resume this node.
       url: '#pause-or-resume-this-node'
     - depth: 2
-      title: Restart Xray on one enabled, directly configured node. Active Xray
-        connections are interrupted. Uses the node runtime and accepts admin,
-        node-admin or node-sync credentials on the node. A stale heartbeat does
-        not prevent the request.
-      url: '#restart-xray-on-one-enabled-directly-configured-node-active-xray-connections-are-interrupted-uses-the-node-runtime-and-accepts-admin-node-admin-or-node-sync-credentials-on-the-node-a-stale-heartbeat-does-not-prevent-the-request'
+      title: Queue an Xray restart command for an agent node. The agent runs it on its
+        next sync; active connections are interrupted. Requires panel admin.
+      url: '#queue-an-xray-restart-command-for-an-agent-node-the-agent-runs-it-on-its-next-sync-active-connections-are-interrupted-requires-panel-admin'
     - depth: 2
       title: 'Register a push-only agent node. The panel never dials an agent: the
         agent reports in and receives its work through the ingest response.
@@ -75,11 +73,10 @@ _openapi:
         id: delete-a-node-inbounds-bound-to-it-are-not-auto-migrated
       - content: Pause or resume this node.
         id: pause-or-resume-this-node
-      - content: Restart Xray on one enabled, directly configured node. Active Xray
-          connections are interrupted. Uses the node runtime and accepts admin,
-          node-admin or node-sync credentials on the node. A stale heartbeat
-          does not prevent the request.
-        id: restart-xray-on-one-enabled-directly-configured-node-active-xray-connections-are-interrupted-uses-the-node-runtime-and-accepts-admin-node-admin-or-node-sync-credentials-on-the-node-a-stale-heartbeat-does-not-prevent-the-request
+      - content: Queue an Xray restart command for an agent node. The agent runs it on
+          its next sync; active connections are interrupted. Requires panel
+          admin.
+        id: queue-an-xray-restart-command-for-an-agent-node-the-agent-runs-it-on-its-next-sync-active-connections-are-interrupted-requires-panel-admin
       - content: 'Register a push-only agent node. The panel never dials an agent: the
           agent reports in and receives its work through the ingest response.
           Returns the one-time enrollment token, shown only once.'

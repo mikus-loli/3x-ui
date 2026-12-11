@@ -118,7 +118,8 @@ keeps syncing.
 Assign an inbound to the node in the inbound form; the panel then renders and
 pushes it. Only Xray-native proxy protocols can live on an agent node — VLESS,
 VMess, Trojan, Shadowsocks, Hysteria2, WireGuard and MASQUE. Sidecar protocols
-(MTProto, TUIC, AmneziaWG) and HTTP/Mixed inbounds stay on the panel host.
+(MTProto, TUIC, AmneziaWG) and HTTP/Mixed inbounds stay on a panel host that runs
+a local core (`XUI_MASTER_ONLY=false`). A control-plane panel cannot host them.
 Create, edit, and delete clients from the panel — never edit the node's applied
 configuration locally, because the next sync overwrites it.
 

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
@@ -369,5 +370,206 @@ func TestPanelAndAgentConfigsSelectDisjointInbounds(t *testing.T) {
 	}
 	if agentTags["panel-local"] || agentTags["other-agent"] {
 		t.Fatalf("agent config leaked foreign inbounds: %v", agentTags)
+	}
+}
+
+func createSecondAgentInbound(t *testing.T, name, tag, email string) (*model.Node, *model.Inbound) {
+	t.Helper()
+	node, _, err := (&NodeService{}).CreateAgentNode(name, "", "")
+	if err != nil {
+		t.Fatalf("create agent node %s: %v", name, err)
+	}
+	nodeID := node.Id
+	inbound := &model.Inbound{
+		UserId:   1,
+		NodeID:   &nodeID,
+		Tag:      tag,
+		Enable:   true,
+		Port:     20011,
+		Protocol: model.VLESS,
+		Settings: `{"clients":[{"email":"` + email + `","id":"e9d43c8d-2e0a-4d31-9b65-4f2a1c7d8e21","enable":true}],"decryption":"none"}`,
+	}
+	if err := database.GetDB().Create(inbound).Error; err != nil {
+		t.Fatalf("create inbound %s: %v", tag, err)
+	}
+	clients, err := (&InboundService{}).GetClients(inbound)
+	if err != nil {
+		t.Fatalf("parse clients: %v", err)
+	}
+	if err := (&ClientService{}).SyncInbound(database.GetDB(), inbound.Id, clients); err != nil {
+		t.Fatalf("sync clients: %v", err)
+	}
+	for i := range clients {
+		if err := (&InboundService{}).AddClientStat(database.GetDB(), inbound.Id, &clients[i]); err != nil {
+			t.Fatalf("add client stat: %v", err)
+		}
+	}
+	return node, inbound
+}
+
+func TestAgentSyncRejectsForeignClientSamples(t *testing.T) {
+	initAgentTestDB(t)
+	node, token, _ := createAgentNodeWithInbound(t)
+	createSecondAgentInbound(t, "edge-2", "edge-other", "foreign@example.com")
+	enrolled := enrollAgent(t, node, token)
+	first, err := (&AgentService{}).Sync(&AgentSyncRequest{NodeId: node.Id, Guid: enrolled.Guid}, enrolled.Secret)
+	if err != nil {
+		t.Fatalf("first sync: %v", err)
+	}
+
+	sample := &AgentSample{
+		Id: 1,
+		ClientTraffics: []AgentClientTraffic{
+			{Email: "foreign@example.com", Up: 5000000, Down: 7000000},
+			{Email: "edge-user@example.com", Up: 100, Down: 50},
+			{Email: "edge-user@example.com", Up: -100, Down: 200},
+		},
+		OnlineEmails: []string{"foreign@example.com", "edge-user@example.com"},
+	}
+	if _, err := (&AgentService{}).Sync(&AgentSyncRequest{
+		NodeId: node.Id, Guid: enrolled.Guid, AppliedRevision: first.Revision, Sample: sample,
+	}, enrolled.Secret); err != nil {
+		t.Fatalf("second sync: %v", err)
+	}
+
+	var foreign xray.ClientTraffic
+	if err := database.GetDB().Where("email = ?", "foreign@example.com").First(&foreign).Error; err != nil {
+		t.Fatalf("load foreign client traffic: %v", err)
+	}
+	if foreign.Up != 0 || foreign.Down != 0 || foreign.LastOnline != 0 {
+		t.Fatalf("foreign client was written: up=%d down=%d lastOnline=%d", foreign.Up, foreign.Down, foreign.LastOnline)
+	}
+	var own xray.ClientTraffic
+	if err := database.GetDB().Where("email = ?", "edge-user@example.com").First(&own).Error; err != nil {
+		t.Fatalf("load own client traffic: %v", err)
+	}
+	if own.Up != 100 || own.Down != 50 {
+		t.Fatalf("own client traffic = up %d down %d, want 100/50 without the negative delta", own.Up, own.Down)
+	}
+}
+
+func TestAgentSyncDisabledAppliesNoSample(t *testing.T) {
+	initAgentTestDB(t)
+	node, token, inbound := createAgentNodeWithInbound(t)
+	enrolled := enrollAgent(t, node, token)
+	if _, err := (&AgentService{}).Sync(&AgentSyncRequest{NodeId: node.Id, Guid: enrolled.Guid}, enrolled.Secret); err != nil {
+		t.Fatalf("first sync: %v", err)
+	}
+	if err := (&NodeService{}).SetEnable(node.Id, false); err != nil {
+		t.Fatalf("disable node: %v", err)
+	}
+
+	sample := &AgentSample{Id: 1, InboundTraffics: []AgentTrafficEntry{{Tag: "edge-vless", Up: 900, Down: 100}}}
+	disabled, err := (&AgentService{}).Sync(&AgentSyncRequest{
+		NodeId: node.Id, Guid: enrolled.Guid, Sample: sample,
+	}, enrolled.Secret)
+	if err != nil {
+		t.Fatalf("sync disabled node: %v", err)
+	}
+	if disabled.Enabled || disabled.AckedSampleId != 0 {
+		t.Fatalf("disabled sync = enabled:%v acked:%d, want false/0", disabled.Enabled, disabled.AckedSampleId)
+	}
+	var refreshed model.Inbound
+	if err := database.GetDB().First(&refreshed, inbound.Id).Error; err != nil {
+		t.Fatalf("reload inbound: %v", err)
+	}
+	if refreshed.Up != 0 || refreshed.Down != 0 {
+		t.Fatalf("disabled node wrote traffic: up=%d down=%d", refreshed.Up, refreshed.Down)
+	}
+	var n model.Node
+	if err := database.GetDB().First(&n, node.Id).Error; err != nil {
+		t.Fatalf("reload node: %v", err)
+	}
+	if n.Status != "offline" {
+		t.Fatalf("disabled node status = %q, want offline", n.Status)
+	}
+}
+
+func TestUpdateAgentMetaWithoutEnableKeepsNodeDisabled(t *testing.T) {
+	initAgentTestDB(t)
+	node, _, _ := createAgentNodeWithInbound(t)
+	if err := (&NodeService{}).SetEnable(node.Id, false); err != nil {
+		t.Fatalf("disable node: %v", err)
+	}
+	if err := (&NodeService{}).UpdateAgentMeta(node.Id, "renamed-edge", "note", "", nil); err != nil {
+		t.Fatalf("update meta: %v", err)
+	}
+	var n model.Node
+	if err := database.GetDB().First(&n, node.Id).Error; err != nil {
+		t.Fatalf("reload node: %v", err)
+	}
+	if n.Enable {
+		t.Fatal("editing a disabled agent node re-enabled it")
+	}
+	if n.Name != "renamed-edge" || n.Remark != "note" {
+		t.Fatalf("meta not updated: name=%q remark=%q", n.Name, n.Remark)
+	}
+
+	enable := true
+	if err := (&NodeService{}).UpdateAgentMeta(node.Id, "renamed-edge", "note", "", &enable); err != nil {
+		t.Fatalf("update meta with enable: %v", err)
+	}
+	if err := database.GetDB().First(&n, node.Id).Error; err != nil {
+		t.Fatalf("reload node: %v", err)
+	}
+	if !n.Enable {
+		t.Fatal("explicit enable=true was ignored")
+	}
+}
+
+func TestAgentSyncConcurrentSameSampleBillsOnce(t *testing.T) {
+	initAgentTestDB(t)
+	node, token, inbound := createAgentNodeWithInbound(t)
+	enrolled := enrollAgent(t, node, token)
+	first, err := (&AgentService{}).Sync(&AgentSyncRequest{NodeId: node.Id, Guid: enrolled.Guid}, enrolled.Secret)
+	if err != nil {
+		t.Fatalf("first sync: %v", err)
+	}
+
+	sample := &AgentSample{
+		Id:              2,
+		InboundTraffics: []AgentTrafficEntry{{Tag: "edge-vless", Up: 100, Down: 50}},
+		ClientTraffics:  []AgentClientTraffic{{Email: "edge-user@example.com", Up: 100, Down: 50}},
+	}
+	var wg sync.WaitGroup
+	errs := make(chan error, 4)
+	for range 4 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, err := (&AgentService{}).Sync(&AgentSyncRequest{
+				NodeId: node.Id, Guid: enrolled.Guid, AppliedRevision: first.Revision, Sample: sample,
+			}, enrolled.Secret)
+			errs <- err
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatalf("concurrent sync: %v", err)
+		}
+	}
+
+	var refreshed model.Inbound
+	if err := database.GetDB().First(&refreshed, inbound.Id).Error; err != nil {
+		t.Fatalf("reload inbound: %v", err)
+	}
+	if refreshed.Up != 100 || refreshed.Down != 50 {
+		t.Fatalf("inbound traffic = up %d down %d, want one sample of 100/50", refreshed.Up, refreshed.Down)
+	}
+	var client xray.ClientTraffic
+	if err := database.GetDB().Where("email = ?", "edge-user@example.com").First(&client).Error; err != nil {
+		t.Fatalf("load client traffic: %v", err)
+	}
+	if client.Up != 100 || client.Down != 50 {
+		t.Fatalf("client traffic = up %d down %d, want one sample of 100/50", client.Up, client.Down)
+	}
+	var n model.Node
+	if err := database.GetDB().First(&n, node.Id).Error; err != nil {
+		t.Fatalf("reload node: %v", err)
+	}
+	if n.AgentSampleSeq != 2 {
+		t.Fatalf("sample seq = %d, want 2", n.AgentSampleSeq)
 	}
 }

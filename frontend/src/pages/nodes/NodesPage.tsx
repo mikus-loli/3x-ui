@@ -39,7 +39,7 @@ export default function NodesPage() {
   const { nodes, fleet, nodesUpdatedAt, loading, fetched, fetchError, refreshError, refetch } =
     useNodeOverviewQuery();
   const { remove, setEnable, setGroups, restart, move } = useNodeMutations();
-  const { createAgent, updateAgent, issueAgentToken } = useAgentNodeMutations();
+  const { createAgent, updateAgent, issueAgentToken, resetAgentToken } = useAgentNodeMutations();
 
   const [agentFormOpen, setAgentFormOpen] = useState(false);
   const [agentFormNode, setAgentFormNode] = useState<NodeRecord | null>(null);
@@ -258,7 +258,10 @@ export default function NodesPage() {
           nodeName={enroll?.node.name}
           token={enroll?.token ?? ''}
           expiresAt={enroll?.expiresAt ?? 0}
-          onClose={() => setEnroll(null)}
+          onClose={() => {
+            setEnroll(null);
+            resetAgentToken();
+          }}
         />
       </Layout>
     </ConfigProvider>

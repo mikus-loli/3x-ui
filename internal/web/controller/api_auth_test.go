@@ -2,7 +2,6 @@ package controller
 
 import (
 	"crypto/tls"
-	"crypto/x509"
 	"encoding/json"
 	"net/http"
 	"net/http/cookiejar"
@@ -177,80 +176,14 @@ func TestInboundSummaryTokenScopes(t *testing.T) {
 	}
 }
 
-// TestCheckAPIAuth_AcceptsVerifiedClientCert ensures verified mTLS authenticates
-// as node-sync rather than bypassing scope checks as admin.
-func TestCheckAPIAuth_AcceptsVerifiedClientCert(t *testing.T) {
-	engine, _ := newAPIAuthTestEngine(t)
-
-	req := httptest.NewRequest(http.MethodGet, "/panel/api/server/status", nil)
-	req.TLS = &tls.ConnectionState{
-		VerifiedChains: [][]*x509.Certificate{{&x509.Certificate{}}},
-	}
-	w := httptest.NewRecorder()
-	engine.ServeHTTP(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200; body=%s", w.Code, w.Body.String())
-	}
-	if got := w.Body.String(); got != `{"api_authed":true,"scope":"node-sync"}` {
-		t.Fatalf("body = %s, want node-sync scope", got)
-	}
-
-	forbidden := httptest.NewRequest(http.MethodPost, "/panel/api/server/updatePanel", nil)
-	forbidden.TLS = &tls.ConnectionState{
-		VerifiedChains: [][]*x509.Certificate{{&x509.Certificate{}}},
-	}
-	w = httptest.NewRecorder()
-	engine.ServeHTTP(w, forbidden)
-	if w.Code != http.StatusForbidden {
-		t.Fatalf("updatePanel status = %d, want 403; body=%s", w.Code, w.Body.String())
-	}
-
-	for _, legacyScope := range []string{model.ApiScopeAdmin, model.ApiScopeMonitor, model.ApiScopeNodeSync} {
-		plaintext := "mtls-" + legacyScope + "-token"
-		if err := database.GetDB().Create(&model.ApiToken{
-			Name:    "mtls-" + legacyScope,
-			Token:   crypto.HashTokenSHA256(plaintext),
-			Enabled: true,
-			Scope:   legacyScope,
-		}).Error; err != nil {
-			t.Fatalf("seed %s token: %v", legacyScope, err)
-		}
-		legacy := httptest.NewRequest(http.MethodGet, "/panel/api/server/status", nil)
-		legacy.Header.Set("Authorization", "Bearer "+plaintext)
-		legacy.TLS = &tls.ConnectionState{
-			VerifiedChains: [][]*x509.Certificate{{&x509.Certificate{}}},
-		}
-		w = httptest.NewRecorder()
-		engine.ServeHTTP(w, legacy)
-		if w.Code != http.StatusOK || w.Body.String() != `{"api_authed":true,"scope":"node-sync"}` {
-			t.Fatalf("mTLS %s response = %d %s, want preserved node-sync scope", legacyScope, w.Code, w.Body.String())
-		}
-	}
-
-	const plaintext = "mtls-node-admin-token"
-	if err := database.GetDB().Create(&model.ApiToken{
-		Name:    "mtls-node-admin",
-		Token:   crypto.HashTokenSHA256(plaintext),
-		Enabled: true,
-		Scope:   model.ApiScopeNodeAdmin,
-	}).Error; err != nil {
-		t.Fatalf("seed node-admin token: %v", err)
-	}
-	allowed := httptest.NewRequest(http.MethodPost, "/panel/api/server/updatePanel", nil)
-	allowed.Header.Set("Authorization", "Bearer "+plaintext)
-	allowed.TLS = &tls.ConnectionState{
-		VerifiedChains: [][]*x509.Certificate{{&x509.Certificate{}}},
-	}
-	w = httptest.NewRecorder()
-	engine.ServeHTTP(w, allowed)
-	if w.Code != http.StatusOK || w.Body.String() != `{"reached":true}` {
-		t.Fatalf("mTLS node-admin response = %d %s, want 200 update launch", w.Code, w.Body.String())
-	}
-}
-
 func TestNodeSyncScopeUsesFullPathPatterns(t *testing.T) {
 	engine, _ := newAPIAuthTestEngine(t)
+	const token = "node-sync-token"
+	if err := database.GetDB().Create(&model.ApiToken{
+		Name: "node-sync", Token: crypto.HashTokenSHA256(token), Enabled: true, Scope: model.ApiScopeNodeSync,
+	}).Error; err != nil {
+		t.Fatalf("seed token: %v", err)
+	}
 	cases := []struct {
 		name   string
 		method string
@@ -266,9 +199,7 @@ func TestNodeSyncScopeUsesFullPathPatterns(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			req := httptest.NewRequest(tc.method, tc.path, nil)
-			req.TLS = &tls.ConnectionState{
-				VerifiedChains: [][]*x509.Certificate{{&x509.Certificate{}}},
-			}
+			req.Header.Set("Authorization", "Bearer "+token)
 			w := httptest.NewRecorder()
 			engine.ServeHTTP(w, req)
 			if w.Code != tc.want {

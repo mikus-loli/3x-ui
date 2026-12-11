@@ -54,7 +54,7 @@ func (j *NodeHeartbeatJob) Run() {
 func (j *NodeHeartbeatJob) expireAgentHeartbeats(nodes []*model.Node) {
 	now := time.Now().Unix()
 	for _, n := range nodes {
-		if n == nil || !n.Enable || !n.IsAgent() || n.Status != "online" {
+		if n == nil || !n.IsAgent() || n.Status != "online" {
 			continue
 		}
 		if now-n.LastHeartbeat <= agentHeartbeatTimeoutSecs {

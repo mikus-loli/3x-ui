@@ -67,17 +67,6 @@ func (a *APIController) checkAPIAuth(c *gin.Context) {
 			matchedScope = row.Scope
 		}
 	}
-	// Verified mTLS keeps its historical node-sync identity. Only an explicit
-	// node-admin bearer elevates it to panel-administration authority.
-	if c.Request.TLS != nil && len(c.Request.TLS.VerifiedChains) > 0 {
-		scope := model.ApiScopeNodeSync
-		if matchedScope == model.ApiScopeNodeAdmin {
-			scope = model.ApiScopeNodeAdmin
-		}
-		setAuthenticated(scope)
-		c.Next()
-		return
-	}
 	if matchedScope != "" {
 		setAuthenticated(matchedScope)
 		c.Next()

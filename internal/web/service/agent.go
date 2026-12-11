@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -30,6 +31,8 @@ const (
 // AgentService implements the push-only agent protocol: enrollment exchanges
 // a one-time token for a secret, and every later sync pulls config/commands
 // and pushes telemetry in one request. The agent never listens for control.
+var ErrAgentAuthentication = errors.New("agent authentication failed")
+
 type AgentService struct {
 	nodeService    NodeService
 	inboundService InboundService
@@ -85,8 +88,14 @@ func (s *AgentService) Enroll(req *AgentEnrollRequest, remoteIP string) (*AgentE
 		"last_heartbeat":          now,
 		"last_error":              "",
 	}
-	if err := db.Model(&model.Node{}).Where("id = ?", n.Id).Updates(updates).Error; err != nil {
-		return nil, err
+	result := db.Model(&model.Node{}).
+		Where("id = ? AND agent_enroll_hash = ? AND agent_enroll_expires_at = ?", n.Id, n.AgentEnrollHash, n.AgentEnrollExpiresAt).
+		Updates(updates)
+	if result.Error != nil {
+		return nil, result.Error
+	}
+	if result.RowsAffected != 1 {
+		return nil, errors.New("invalid enrollment token")
 	}
 	return &AgentEnrollResponse{
 		NodeId:           n.Id,
@@ -130,24 +139,62 @@ func metaString(meta map[string]any, key string) string {
 	return ""
 }
 
+// Authenticate checks one node's secret without touching its state, so the
+// controller can reject a request before reading its body.
+func (s *AgentService) Authenticate(nodeID int, secret string) error {
+	if nodeID <= 0 || secret == "" {
+		return ErrAgentAuthentication
+	}
+	var n model.Node
+	if err := database.GetDB().Select("id", "kind", "agent_secret_hash").First(&n, nodeID).Error; err != nil {
+		return ErrAgentAuthentication
+	}
+	if !n.IsAgent() || !agentCredentialMatches(n.AgentSecretHash, secret) {
+		return ErrAgentAuthentication
+	}
+	return nil
+}
+
 func (s *AgentService) Sync(req *AgentSyncRequest, secret string) (*AgentSyncResponse, error) {
 	if req.NodeId <= 0 {
-		return nil, errors.New("invalid node")
+		return nil, ErrAgentAuthentication
 	}
 	db := database.GetDB()
 	var n model.Node
 	if err := db.Where("id = ?", req.NodeId).First(&n).Error; err != nil {
-		return nil, errors.New("agent authentication failed")
+		return nil, ErrAgentAuthentication
 	}
 	if !n.IsAgent() || !agentCredentialMatches(n.AgentSecretHash, secret) {
-		return nil, errors.New("agent authentication failed")
+		return nil, ErrAgentAuthentication
 	}
 
 	now := time.Now()
-	cameOnline := n.Enable && n.Status != "online"
 	if err := s.ackCommands(n.Id, req.AckedCommandIds); err != nil {
 		return nil, err
 	}
+	if !n.Enable {
+		// A disabled node keeps its secret and process, so it must lose every
+		// write path until an operator re-enables it. Acks above still land so
+		// queued commands do not replay forever.
+		if err := db.Model(&model.Node{}).Where("id = ?", n.Id).Updates(map[string]any{
+			"status":         "offline",
+			"last_heartbeat": now.Unix(),
+			"xray_state":     "stopped",
+			"last_error":     "agent disabled",
+		}).Error; err != nil {
+			return nil, err
+		}
+		s.xrayService.ClearAgentOnline(n.Id)
+		return &AgentSyncResponse{
+			NodeId:           n.Id,
+			Guid:             n.Guid,
+			Enabled:          false,
+			SyncIntervalSecs: agentSyncIntervalSecs,
+			AckedSampleId:    n.AgentSampleSeq,
+			ServerTime:       now.Unix(),
+		}, nil
+	}
+	cameOnline := n.Status != "online"
 
 	appliedSampleId := n.AgentSampleSeq
 	if req.Sample != nil && req.Sample.Id > n.AgentSampleSeq {
@@ -155,10 +202,6 @@ func (s *AgentService) Sync(req *AgentSyncRequest, secret string) (*AgentSyncRes
 			return nil, err
 		}
 		appliedSampleId = req.Sample.Id
-		if err := db.Model(&model.Node{}).Where("id = ?", n.Id).
-			Update("agent_sample_seq", req.Sample.Id).Error; err != nil {
-			return nil, err
-		}
 	}
 
 	meta := map[string]any{
@@ -194,11 +237,6 @@ func (s *AgentService) Sync(req *AgentSyncRequest, secret string) (*AgentSyncRes
 		AckedSampleId:    appliedSampleId,
 		ServerTime:       now.Unix(),
 	}
-	if !n.Enable {
-		s.xrayService.ClearAgentOnline(n.Id)
-		return resp, nil
-	}
-
 	cfg, err := s.xrayService.GetAgentConfig(n.Id)
 	if err != nil {
 		return nil, err
@@ -226,32 +264,41 @@ func (s *AgentService) applySample(n model.Node, sample *AgentSample, now time.T
 	if len(sample.InboundTraffics) > agentSampleMaxItems || len(sample.ClientTraffics) > agentSampleMaxItems*4 {
 		return errors.New("agent sample too large")
 	}
+	tags, emails, err := s.inboundService.AgentSampleScope(n.Id)
+	if err != nil {
+		return err
+	}
 	inboundTraffics := make([]*xray.Traffic, 0, len(sample.InboundTraffics))
 	for _, t := range sample.InboundTraffics {
-		if t.Tag == "" || (t.Up <= 0 && t.Down <= 0) {
+		if _, ok := tags[t.Tag]; !ok || t.Up < 0 || t.Down < 0 || (t.Up == 0 && t.Down == 0) {
 			continue
 		}
 		inboundTraffics = append(inboundTraffics, &xray.Traffic{IsInbound: true, Tag: t.Tag, Up: t.Up, Down: t.Down})
 	}
 	clientTraffics := make([]*xray.ClientTraffic, 0, len(sample.ClientTraffics))
 	for _, t := range sample.ClientTraffics {
-		if t.Email == "" || (t.Up <= 0 && t.Down <= 0) {
+		if _, ok := emails[strings.ToLower(strings.TrimSpace(t.Email))]; !ok ||
+			t.Up < 0 || t.Down < 0 || (t.Up == 0 && t.Down == 0) {
 			continue
 		}
 		clientTraffics = append(clientTraffics, &xray.ClientTraffic{Email: t.Email, Up: t.Up, Down: t.Down})
 	}
-	if len(inboundTraffics) > 0 || len(clientTraffics) > 0 {
-		if _, _, err := s.inboundService.AddAgentTraffic(n.Id, inboundTraffics, clientTraffics); err != nil {
-			return err
+	onlineEmails := make([]string, 0, len(sample.OnlineEmails))
+	for _, email := range uniqueAgentStrings(sample.OnlineEmails) {
+		if _, ok := emails[strings.ToLower(strings.TrimSpace(email))]; ok {
+			onlineEmails = append(onlineEmails, email)
 		}
 	}
-	if emails := uniqueAgentStrings(sample.OnlineEmails); len(emails) > 0 {
-		if err := s.inboundService.BumpClientsLastOnline(emails); err != nil {
+	if _, _, err := s.inboundService.AddAgentTraffic(n.Id, sample.Id, inboundTraffics, clientTraffics); err != nil {
+		return err
+	}
+	if len(onlineEmails) > 0 {
+		if err := s.inboundService.BumpClientsLastOnline(onlineEmails); err != nil {
 			return err
 		}
 	}
 	s.xrayService.PublishAgentOnline(n.Id, n.Guid,
-		sample.OnlineEmails, sample.ActiveInboundTags, now)
+		onlineEmails, sample.ActiveInboundTags, now)
 	return nil
 }
 
@@ -340,11 +387,21 @@ func sanitizeAgentGuid(guid string) string {
 }
 
 func truncateAgentField(value string, maxLen int) string {
-	value = strings.TrimSpace(value)
-	if len(value) > maxLen {
-		return value[:maxLen]
+	value = strings.Map(func(r rune) rune {
+		if r == 0 {
+			return -1
+		}
+		return r
+	}, strings.TrimSpace(value))
+	value = strings.ToValidUTF8(value, "")
+	if len(value) <= maxLen {
+		return value
 	}
-	return value
+	cut := maxLen
+	for cut > 0 && !utf8.RuneStart(value[cut]) {
+		cut--
+	}
+	return value[:cut]
 }
 
 func clampPercent(value float64) float64 {

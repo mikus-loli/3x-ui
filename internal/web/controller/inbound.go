@@ -463,6 +463,12 @@ func (a *InboundController) importInbound(c *gin.Context) {
 	user := session.GetLoginUser(c)
 	inbound.Id = 0
 	inbound.UserId = user.Id
+	// A control-plane panel has no local core, so an imported inbound that
+	// falls back to local would be saved but never run.
+	if config.MasterOnly() {
+		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), errors.New("this panel runs without a local core; inbounds cannot be imported here"))
+		return
+	}
 	// Node IDs are panel-local and not portable across panels. Drop a node
 	// reference that is zero or that points to a node which doesn't exist on
 	// this panel, so a cross-panel export imports as a local inbound instead of

@@ -34,16 +34,61 @@ func (s *InboundService) AddTraffic(inboundTraffics []*xray.Traffic, clientTraff
 // AddAgentTraffic accounts one sample reported by an agent node. Inbound rows
 // are matched by tag and owning node; client rows stay email-keyed like local
 // traffic because that is the shared accounting identity.
-func (s *InboundService) AddAgentTraffic(nodeID int, inboundTraffics []*xray.Traffic, clientTraffics []*xray.ClientTraffic) (bool, bool, error) {
+func (s *InboundService) AddAgentTraffic(nodeID int, sampleID int64, inboundTraffics []*xray.Traffic, clientTraffics []*xray.ClientTraffic) (bool, bool, error) {
 	if nodeID <= 0 {
 		return false, false, errors.New("invalid node id")
 	}
+	if sampleID <= 0 {
+		return false, false, errors.New("invalid sample id")
+	}
 	return s.addTraffic(func(tx *gorm.DB) error {
+		// The sequence gate shares this transaction with the traffic write, so
+		// a crash or two concurrent syncs cannot bill one sample twice.
+		gate := tx.Model(&model.Node{}).
+			Where("id = ? AND agent_sample_seq < ?", nodeID, sampleID).
+			Update("agent_sample_seq", sampleID)
+		if gate.Error != nil {
+			return gate.Error
+		}
+		if gate.RowsAffected == 0 {
+			return nil
+		}
 		if err := s.addAgentInboundTraffic(tx, nodeID, inboundTraffics); err != nil {
 			return err
 		}
 		return s.addClientTraffic(tx, clientTraffics)
 	})
+}
+
+// AgentSampleScope returns the inbound tags and client emails one agent owns.
+// Agent accounting must stay inside this set: client_traffics is email-keyed and
+// shared, so an unfiltered email could rewrite another node's counters.
+func (s *InboundService) AgentSampleScope(nodeID int) (map[string]struct{}, map[string]struct{}, error) {
+	if nodeID <= 0 {
+		return nil, nil, errors.New("invalid node id")
+	}
+	var inbounds []*model.Inbound
+	if err := database.GetDB().Select("tag", "settings").Where("node_id = ?", nodeID).Find(&inbounds).Error; err != nil {
+		return nil, nil, err
+	}
+	tags := make(map[string]struct{}, len(inbounds))
+	emails := make(map[string]struct{})
+	for _, inbound := range inbounds {
+		if inbound.Tag != "" {
+			tags[inbound.Tag] = struct{}{}
+		}
+		clients, err := ParseInboundSettingsClients(inbound.Settings)
+		if err != nil {
+			continue
+		}
+		for i := range clients {
+			email := strings.ToLower(strings.TrimSpace(clients[i].Email))
+			if email != "" {
+				emails[email] = struct{}{}
+			}
+		}
+	}
+	return tags, emails, nil
 }
 
 func (s *InboundService) addTraffic(account func(*gorm.DB) error) (needRestart bool, clientsDisabled bool, err error) {

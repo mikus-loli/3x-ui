@@ -475,7 +475,7 @@ func (s *NodeService) IssueAgentEnrollToken(id int) (string, int64, error) {
 
 // UpdateAgentMeta updates the fields an agent node exposes for editing; its
 // address and credentials are owned by the enrollment/sync protocol.
-func (s *NodeService) UpdateAgentMeta(id int, name, remark, groupName string, enable bool) error {
+func (s *NodeService) UpdateAgentMeta(id int, name, remark, groupName string, enable *bool) error {
 	n, err := s.GetById(id)
 	if err != nil {
 		return err
@@ -495,7 +495,9 @@ func (s *NodeService) UpdateAgentMeta(id int, name, remark, groupName string, en
 		"name":       name,
 		"remark":     remark,
 		"group_name": group,
-		"enable":     enable,
+	}
+	if enable != nil {
+		updates["enable"] = *enable
 	}
 	if err := database.GetDB().Model(&model.Node{}).Where("id = ?", id).Updates(updates).Error; err != nil {
 		return err
@@ -808,6 +810,17 @@ func (s *NodeService) SetEnable(id int, enable bool) error {
 	}
 	if changed {
 		invalidateNodeHealthEnrollment(id)
+		if !enable {
+			var n model.Node
+			if err := database.GetDB().Select("id", "kind", "last_heartbeat").First(&n, id).Error; err == nil && n.IsAgent() {
+				_ = s.UpdateHeartbeat(id, HeartbeatPatch{
+					Status:        "offline",
+					LastHeartbeat: n.LastHeartbeat,
+					LastError:     "agent disabled",
+				})
+				ClearAgentOnlineCache(id)
+			}
+		}
 	}
 	if mgr := runtime.GetManager(); mgr != nil {
 		mgr.InvalidateNode(id)

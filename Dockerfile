@@ -67,6 +67,7 @@ RUN chmod +x \
   /usr/bin/x-ui
 
 ENV XUI_IN_DOCKER="true"
+# Control-plane image: no local Xray. Override with XUI_MASTER_ONLY=false to serve local inbounds.
 ENV XUI_MASTER_ONLY="true"
 ENV XUI_MAIN_FOLDER="/app"
 ENV XUI_ENABLE_FAIL2BAN="true"

@@ -31,6 +31,12 @@ type Config struct {
 }
 
 func LoadConfig(path string) (*Config, error) {
+	// The file holds the enrollment token; tighten a hand-created copy too.
+	if os.PathSeparator != '\\' {
+		if info, statErr := os.Stat(path); statErr == nil && info.Mode().Perm()&0o077 != 0 {
+			_ = os.Chmod(path, 0o600)
+		}
+	}
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("read config %s: %w", path, err)

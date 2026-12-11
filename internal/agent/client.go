@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strconv"
 	"time"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/agentproto"
@@ -55,7 +56,7 @@ func NewAPIClient(cfg *Config) (*APIClient, error) {
 
 func (c *APIClient) Enroll(ctx context.Context, req *agentproto.EnrollRequest) (*agentproto.EnrollResponse, error) {
 	var resp agentproto.EnrollResponse
-	if err := c.post(ctx, c.cfg.enrollURL(), "", req, &resp); err != nil {
+	if err := c.post(ctx, c.cfg.enrollURL(), "", req, 0, &resp); err != nil {
 		return nil, err
 	}
 	if resp.NodeId <= 0 || resp.Secret == "" {
@@ -64,15 +65,15 @@ func (c *APIClient) Enroll(ctx context.Context, req *agentproto.EnrollRequest) (
 	return &resp, nil
 }
 
-func (c *APIClient) Sync(ctx context.Context, secret string, req *agentproto.SyncRequest) (*agentproto.SyncResponse, error) {
+func (c *APIClient) Sync(ctx context.Context, secret string, nodeID int, req *agentproto.SyncRequest) (*agentproto.SyncResponse, error) {
 	var resp agentproto.SyncResponse
-	if err := c.post(ctx, c.cfg.syncURL(), secret, req, &resp); err != nil {
+	if err := c.post(ctx, c.cfg.syncURL(), secret, req, nodeID, &resp); err != nil {
 		return nil, err
 	}
 	return &resp, nil
 }
 
-func (c *APIClient) post(ctx context.Context, url, secret string, body, out any) error {
+func (c *APIClient) post(ctx context.Context, url, secret string, body any, nodeID int, out any) error {
 	raw, err := json.Marshal(body)
 	if err != nil {
 		return err
@@ -85,6 +86,9 @@ func (c *APIClient) post(ctx context.Context, url, secret string, body, out any)
 	req.Header.Set("User-Agent", "x-ui-agent")
 	if secret != "" {
 		req.Header.Set("Authorization", "Bearer "+secret)
+	}
+	if nodeID > 0 {
+		req.Header.Set("X-Agent-Node", strconv.Itoa(nodeID))
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {

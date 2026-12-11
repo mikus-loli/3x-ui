@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/mhsanaei/3x-ui/v3/internal/database/dbtest"
 )
 
 func TestBackupNamePattern(t *testing.T) {
@@ -118,5 +120,30 @@ func TestPruneBackupsKeepsNewest(t *testing.T) {
 	}
 	if _, err := os.Stat(stray); err != nil {
 		t.Errorf("stray file %s was pruned: %v", filepath.Base(stray), err)
+	}
+}
+
+func TestCreateBackupRestrictsPermissions(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XUI_DB_FOLDER", dir)
+	dbtest.InitDB(t, filepath.Join(dir, "x-ui.db"))
+
+	file, err := (&BackupService{}).createBackupLocked()
+	if err != nil {
+		t.Fatalf("create backup: %v", err)
+	}
+	info, err := os.Stat(filepath.Join(backupDirectory(), file.Name))
+	if err != nil {
+		t.Fatalf("stat backup: %v", err)
+	}
+	if perm := info.Mode().Perm(); perm&0o077 != 0 {
+		t.Fatalf("backup mode = %o, want no group/other access", perm)
+	}
+	dirInfo, err := os.Stat(backupDirectory())
+	if err != nil {
+		t.Fatalf("stat backup dir: %v", err)
+	}
+	if perm := dirInfo.Mode().Perm(); perm&0o077 != 0 {
+		t.Fatalf("backup dir mode = %o, want no group/other access", perm)
 	}
 }

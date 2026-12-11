@@ -93,7 +93,7 @@ func (a *NodeController) updateAgent(c *gin.Context) {
 		Name      string `json:"name" form:"name"`
 		Remark    string `json:"remark" form:"remark"`
 		GroupName string `json:"groupName" form:"groupName"`
-		Enable    bool   `json:"enable" form:"enable"`
+		Enable    *bool  `json:"enable" form:"enable"`
 	}{}
 	if err := c.ShouldBind(&body); err != nil {
 		jsonMsg(c, I18nWeb(c, "pages.nodes.toasts.update"), err)

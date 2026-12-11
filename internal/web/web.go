@@ -362,22 +362,26 @@ func (s *Server) startTask(restartXray bool, loc *time.Location) {
 		}()
 	}
 
-	// Reconcile mtproto (mtg) sidecars and scrape their traffic
-	mtJob := job.NewMtprotoJob()
-	_, _ = s.cron.AddJob(cadenceMtproto, mtJob)
-	go gateDatabaseJob(mtJob).Run()
+	// Sidecars only exist next to a local core; a control-plane panel must not
+	// resurrect them from stale local rows after an upgrade.
+	if localCore {
+		// Reconcile mtproto (mtg) sidecars and scrape their traffic
+		mtJob := job.NewMtprotoJob()
+		_, _ = s.cron.AddJob(cadenceMtproto, mtJob)
+		go gateDatabaseJob(mtJob).Run()
 
-	// Reconcile embedded AmneziaWG interfaces; traffic rides Xray's own stats
-	awgJob := job.NewAmneziaWGJob()
-	_, _ = s.cron.AddJob(cadenceAmneziaWG, awgJob)
-	go gateDatabaseJob(awgJob).Run()
+		// Reconcile embedded AmneziaWG interfaces; traffic rides Xray's own stats
+		awgJob := job.NewAmneziaWGJob()
+		_, _ = s.cron.AddJob(cadenceAmneziaWG, awgJob)
+		go gateDatabaseJob(awgJob).Run()
 
-	tuicJob := job.NewTuicJob()
-	_, _ = s.cron.AddJob(cadenceTuic, tuicJob)
-	go gateDatabaseJob(tuicJob).Run()
+		tuicJob := job.NewTuicJob()
+		_, _ = s.cron.AddJob(cadenceTuic, tuicJob)
+		go gateDatabaseJob(tuicJob).Run()
 
-	// check client ips from log file every 10 sec
-	_, _ = s.cron.AddJob(cadenceClientIPScan, job.NewCheckClientIpJob())
+		// check client ips from log file every 10 sec
+		_, _ = s.cron.AddJob(cadenceClientIPScan, job.NewCheckClientIpJob())
+	}
 
 	s.nodeHeartbeatJob = job.NewNodeHeartbeatJob()
 	_, _ = s.cron.AddJob(cadenceNodeHeartbeat, s.nodeHeartbeatJob)

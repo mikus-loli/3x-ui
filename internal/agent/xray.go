@@ -140,7 +140,7 @@ func (x *Xray) testConfig() error {
 		if len(message) > 600 {
 			message = message[len(message)-600:]
 		}
-		return fmt.Errorf("xray rejected the config: %v: %s", err, message)
+		return fmt.Errorf("xray rejected the config: %w: %s", err, message)
 	}
 	return nil
 }
@@ -150,7 +150,8 @@ func (x *Xray) startLocked() error {
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command(x.cfg.XrayPath, "run", "-c", x.cfg.configPath())
+	// The core's lifetime is explicit (stopLocked), not ctx-bound.
+	cmd := exec.CommandContext(context.Background(), x.cfg.XrayPath, "run", "-c", x.cfg.configPath())
 	cmd.Stdout = logFile
 	cmd.Stderr = logFile
 	cmd.Env = os.Environ()

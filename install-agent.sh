@@ -116,7 +116,11 @@ verify_release_checksum() {
 TARBALL="x-ui-linux-${ARCH}.tar.gz"
 URL="https://github.com/${REPO}/releases/download/${TAG}/${TARBALL}"
 
-work_dir=$(mktemp -d)
+# Stage the archive on the install target's filesystem, not /tmp: the bundle
+# carries the full panel too, and a small tmpfs /tmp cannot hold it.
+mkdir -p "${DATA_DIR}"
+DATA_DIR=$(realpath "${DATA_DIR}")
+work_dir=$(mktemp -d "${DATA_DIR}/.xui-agent-install.XXXXXX")
 trap 'rm -rf "$work_dir"' EXIT
 
 echo -e "${blue}Downloading ${TARBALL} from ${REPO} (${TAG})...${plain}"
@@ -144,7 +148,6 @@ for required in xui-agent "bin/xray-linux-${ARCH}" bin/geoip.dat bin/geosite.dat
 done
 
 mkdir -p "${DATA_DIR}/bin"
-DATA_DIR=$(realpath "${DATA_DIR}")
 
 echo -e "${blue}Installing files...${plain}"
 install -m755 "${src}/xui-agent" "${AGENT_BIN}"

@@ -894,7 +894,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y shellcheck socat
       - name: shellcheck
         run: |
-          shellcheck --severity=style DockerInit.sh DockerEntrypoint.sh deploy/test/smoke-noninteractive.sh deploy/test/installer-panel-port.sh
+          shellcheck --severity=style DockerInit.sh DockerEntrypoint.sh deploy/test/smoke-noninteractive.sh deploy/test/installer-panel-port.sh deploy/test/install-agent-staging.sh
           shellcheck --severity=error install.sh update.sh x-ui.sh install-agent.sh
           shellcheck --severity=style -e SC1091 scripts/lib/ip-ssl.sh scripts/sync-ip-ssl-helpers.sh scripts/test/ip-ssl-*.sh
       - name: IP certificate regressions (no ACME orders)
@@ -913,6 +913,8 @@ jobs:
           bash scripts/test/ip-ssl-acme-lifecycle-test.sh "$RUNNER_TEMP/acme-3.1.5.sh" "$RUNNER_TEMP/acme-3.1.6.sh"
       - name: Installer panel port regression tests
         run: bash deploy/test/installer-panel-port.sh
+      - name: Agent install staging regression
+        run: bash deploy/test/install-agent-staging.sh
 
   frontend:
     # Keep browser dependencies stable across ubuntu-latest image migrations.

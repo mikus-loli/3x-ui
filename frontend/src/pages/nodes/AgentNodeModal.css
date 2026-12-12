@@ -35,3 +35,8 @@
 .agent-enroll-once {
   margin-top: 12px;
 }
+
+.agent-enroll-hint {
+  margin: 0 0 8px;
+  font-size: 12px;
+}

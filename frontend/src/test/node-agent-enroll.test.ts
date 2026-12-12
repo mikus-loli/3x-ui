@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AGENT_CONFIG_PATH,
   AGENT_DATA_DIR,
+  agentInstallCommand,
   agentServerUrl,
   buildAgentConfig,
 } from '@/pages/nodes/agentEnroll';
@@ -32,5 +33,13 @@ describe('buildAgentConfig', () => {
       logLevel: 'warning',
     });
     expect(AGENT_CONFIG_PATH).toBe(`${AGENT_DATA_DIR}/config.json`);
+  });
+});
+
+describe('agentInstallCommand', () => {
+  it('pins the fork dev-channel script and carries the server and token', () => {
+    expect(agentInstallCommand('https://panel.example.test', 'enroll-token')).toBe(
+      "bash <(curl -fsSL https://raw.githubusercontent.com/mikus-loli/3x-ui/custom/spike/install-agent.sh) --server 'https://panel.example.test' --token 'enroll-token'",
+    );
   });
 });

@@ -8,6 +8,7 @@ import {
   AGENT_COMMAND,
   AGENT_CONFIG_PATH,
   AGENT_DATA_DIR,
+  agentInstallCommand,
   agentServerUrl,
   buildAgentConfig,
 } from './agentEnroll';
@@ -40,6 +41,7 @@ export default function AgentEnrollModal({
   const [messageApi, messageContextHolder] = message.useMessage();
   const server = useMemo(() => agentServerUrl(window.location.origin, window.X_UI_BASE_PATH), []);
   const config = useMemo(() => buildAgentConfig(server, token), [server, token]);
+  const installCommand = useMemo(() => agentInstallCommand(server, token), [server, token]);
 
   const copy = async (text: string) => {
     if (await ClipboardManager.copyText(text)) {
@@ -82,6 +84,25 @@ export default function AgentEnrollModal({
           },
         ]}
       />
+
+      <div className="agent-enroll-block">
+        <div className="agent-enroll-block-head">
+          <Typography.Text strong>{t('pages.nodes.agentEnroll.install')}</Typography.Text>
+          <Button
+            size="small"
+            icon={<CopyOutlined aria-hidden />}
+            onClick={() => copy(installCommand)}
+          >
+            {t('pages.nodes.agentEnroll.copyInstall')}
+          </Button>
+        </div>
+        <div className="agent-enroll-hint">
+          <Typography.Text type="secondary">
+            {t('pages.nodes.agentEnroll.installHint')}
+          </Typography.Text>
+        </div>
+        <pre className="agent-enroll-code">{installCommand}</pre>
+      </div>
 
       <div className="agent-enroll-block">
         <div className="agent-enroll-block-head">

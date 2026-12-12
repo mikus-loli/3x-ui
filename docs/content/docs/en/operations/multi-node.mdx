@@ -46,15 +46,28 @@ the only configuration authority.
 
 Open **Nodes** and choose **Add agent node**. Enter a name plus an optional group
 and remark. The panel shows a single-use enrollment token, its expiry (24 hours),
-and a ready-to-paste `config.json`.
+a ready-to-paste install command, and a ready-to-paste `config.json`.
 </Step>
 
 <Step>
 ### Install the agent on the server
 
-The release archive ships the `xui-agent` binary next to `x-ui`; a source
-checkout builds it with `make build-agent`. Copy `xui-agent` and an `xray` binary
-to the node, then write the generated configuration:
+Copy the install command from the node's registration dialog and run it on the
+server. It downloads the agent and a matching `xray` from the release archive,
+writes `/etc/x-ui-agent/config.json` from the token, and installs the systemd
+service:
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/mikus-loli/3x-ui/custom/spike/install-agent.sh) --server 'https://panel.example.com' --token '<one-time enrollment token>'
+```
+
+`server` must include the panel's base path when it has one. The first sync
+enrolls the node and stores its secret in `/etc/x-ui-agent/state.json`; later
+starts only need `server` and `dataDir`.
+
+To install by hand instead, copy `xui-agent` (shipped next to `x-ui` in the
+release archive, or `make build-agent` from a source checkout) and an `xray`
+binary to the node, then write the generated configuration:
 
 ```json
 {
@@ -91,11 +104,9 @@ UNIT
 sudo systemctl daemon-reload && sudo systemctl enable --now x-ui-agent
 ```
 
-`server` must include the panel's base path when it has one. The first sync
-enrolls the node and stores its secret in `/etc/x-ui-agent/state.json`; later
-starts only need `server` and `dataDir`. If `xrayPath` is omitted it defaults to
-`<dataDir>/bin/xray`, and geo data files are looked up next to that binary
-(`XRAY_LOCATION_ASSET`). Logs are written under `<dataDir>/logs`.
+If `xrayPath` is omitted it defaults to `<dataDir>/bin/xray`, and geo data files
+are looked up next to that binary (`XRAY_LOCATION_ASSET`). Logs are written
+under `<dataDir>/logs`.
 
 If the panel is reached through a proxy with a private CA, point `caCertFile` at
 that CA; `insecureSkipTls` disables verification, for testing only. `certFile`

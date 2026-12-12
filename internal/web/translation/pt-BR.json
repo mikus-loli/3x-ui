@@ -1256,6 +1256,7 @@
       "subNode": "Subnó",
       "deleteConfirmTitle": "Excluir o nó \"{name}\"?",
       "deleteConfirmContent": "Isso interrompe o monitoramento do nó. O painel remoto em si não é afetado.",
+      "deleteBlocked": "Não foi possível excluir o nó: ainda há {{.count}} entradas associadas. Desassociue ou exclua-as primeiro.",
       "onlineIncomplete": "A contagem online da frota está incompleta",
       "fleet": {
         "allStatuses": "Todos os estados",

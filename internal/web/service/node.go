@@ -694,6 +694,14 @@ func (s *NodeService) EnsureInboundTagAllowedTx(tx *gorm.DB, nodeID int, tag str
 		Updates(map[string]any{"inbound_tags": string(buf)}).Error
 }
 
+// NodeInboundsAttachedError reports a node delete blocked by inbounds still
+// assigned to it. The controller localizes it with the attached count.
+type NodeInboundsAttachedError struct{ Attached int }
+
+func (e *NodeInboundsAttachedError) Error() string {
+	return fmt.Sprintf("%d inbound(s) still attached to it; detach or delete them first", e.Attached)
+}
+
 func (s *NodeService) Delete(id int) error {
 	// Order the attachment check with snapshot adoption on the shared writer.
 	if err := runSerializedTx(func(tx *gorm.DB) error {
@@ -702,7 +710,7 @@ func (s *NodeService) Delete(id int) error {
 			return err
 		}
 		if attached > 0 {
-			return common.NewError(fmt.Sprintf("cannot delete node: %d inbound(s) still attached to it; detach or delete them first", attached))
+			return &NodeInboundsAttachedError{Attached: int(attached)}
 		}
 		var n model.Node
 		// Match the attribution reporter's node-before-attribution order.

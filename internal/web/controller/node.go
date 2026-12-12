@@ -1,7 +1,9 @@
 package controller
 
 import (
+	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"strconv"
 
@@ -145,6 +147,11 @@ func (a *NodeController) del(c *gin.Context) {
 		return
 	}
 	if err := a.nodeService.Delete(id); err != nil {
+		var blocked *service.NodeInboundsAttachedError
+		if errors.As(err, &blocked) {
+			pureJsonMsg(c, http.StatusOK, false, I18nWeb(c, "pages.nodes.deleteBlocked", "count=="+strconv.Itoa(blocked.Attached)))
+			return
+		}
 		jsonMsg(c, I18nWeb(c, "pages.nodes.toasts.delete"), err)
 		return
 	}

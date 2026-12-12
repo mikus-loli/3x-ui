@@ -46,3 +46,17 @@ func TestInitLocalizerWhileServingRequests(t *testing.T) {
 		t.Fatalf("after re-initialisation the bundle answers %q, want Hello", rec.Body.String())
 	}
 }
+
+// The node delete-blocked toast interpolates the attached-inbound count; a
+// literal {{.count}} would mean the template data never reached the renderer.
+func TestDeleteBlockedLocalizesWithCount(t *testing.T) {
+	translations := fstest.MapFS{"translation/zh-CN.json": {Data: []byte(`{"pages":{"nodes":{"deleteBlocked":"无法删除节点：仍有 {{.count}} 个入站关联到它，请先分离或删除。"}}}`)}}
+	if err := InitLocalizer(translations, fixedLang("zh-CN")); err != nil {
+		t.Fatalf("InitLocalizer: %v", err)
+	}
+	got := I18nForLang("zh-CN", "pages.nodes.deleteBlocked", "count==1")
+	want := "无法删除节点：仍有 1 个入站关联到它，请先分离或删除。"
+	if got != want {
+		t.Fatalf("deleteBlocked rendered %q, want %q", got, want)
+	}
+}

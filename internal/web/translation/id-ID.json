@@ -1256,6 +1256,7 @@
       "subNode": "Sub-node",
       "deleteConfirmTitle": "Hapus node \"{name}\"?",
       "deleteConfirmContent": "Ini menghentikan pemantauan node. Panel jarak jauh itu sendiri tidak terpengaruh.",
+      "deleteBlocked": "Tidak dapat menghapus node: masih ada {{.count}} inbound yang tertaut. Lepas atau hapus dulu.",
       "onlineIncomplete": "Jumlah daring seluruh node belum lengkap",
       "fleet": {
         "allStatuses": "Semua status",

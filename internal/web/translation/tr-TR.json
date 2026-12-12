@@ -1256,6 +1256,7 @@
       "subNode": "Alt Düğüm",
       "deleteConfirmTitle": "\"{name}\" düğümü silinsin mi?",
       "deleteConfirmContent": "Bu işlem düğüm izlemeyi durdurur. Uzak panelin kendisi etkilenmez.",
+      "deleteBlocked": "Düğüm silinemiyor: hâlâ {{.count}} gelen (inbound) bağlı. Önce bunları kaldırın veya silin.",
       "onlineIncomplete": "Tüm düğümlerin çevrimiçi sayısı eksik",
       "fleet": {
         "allStatuses": "Tüm durumlar",

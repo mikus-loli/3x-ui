@@ -1256,6 +1256,7 @@
       "subNode": "Nút con",
       "deleteConfirmTitle": "Xóa nút \"{name}\"?",
       "deleteConfirmContent": "Việc này dừng giám sát nút. Panel từ xa không bị ảnh hưởng.",
+      "deleteBlocked": "Không thể xóa node: vẫn còn {{.count}} inbound gắn với node. Gỡ hoặc xóa chúng trước.",
       "onlineIncomplete": "Số trực tuyến của cả cụm chưa đầy đủ",
       "fleet": {
         "allStatuses": "Mọi trạng thái",

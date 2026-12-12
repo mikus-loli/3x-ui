@@ -1256,6 +1256,7 @@
       "subNode": "Subnodo",
       "deleteConfirmTitle": "¿Eliminar el nodo \"{name}\"?",
       "deleteConfirmContent": "Esto detiene la monitorización del nodo. El panel remoto en sí no se ve afectado.",
+      "deleteBlocked": "No se puede eliminar el nodo: todavía hay {{.count}} entradas asociadas. Desasócelas o elimínalas primero.",
       "onlineIncomplete": "El recuento en línea de la flota está incompleto",
       "fleet": {
         "allStatuses": "Todos los estados",

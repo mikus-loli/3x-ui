@@ -1383,6 +1383,7 @@
       "subNode": "Podriadený server",
       "deleteConfirmTitle": "Odstrániť server „{name}“?",
       "deleteConfirmContent": "Prestane sa sledovať tento server. Samotný vzdialený panel sa nezmení.",
+      "deleteBlocked": "Uzol sa nedá odstrániť: stále k nemu pripojených {{.count}} príchozích (inbound). Najprv ich odpojte alebo odstráňte.",
       "onlineIncomplete": "Počet online za všetky uzly je neúplný",
       "fleet": {
         "allStatuses": "Všetky stavy",

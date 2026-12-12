@@ -1256,6 +1256,7 @@
       "subNode": "子節點",
       "deleteConfirmTitle": "刪除節點「{name}」？",
       "deleteConfirmContent": "這將停止監控該節點。遠端面板本身不受影響。",
+      "deleteBlocked": "無法刪除節點：仍有 {{.count}} 個入站關聯到它，請先分離或刪除。",
       "onlineIncomplete": "所有節點的上線人數統計不完整",
       "fleet": {
         "allStatuses": "所有狀態",

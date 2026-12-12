@@ -1383,6 +1383,7 @@
       "subNode": "Sub-node",
       "deleteConfirmTitle": "Delete node \"{name}\"?",
       "deleteConfirmContent": "This stops monitoring the node. The remote panel itself is unaffected.",
+      "deleteBlocked": "Cannot delete node: {{.count}} inbound(s) are still attached. Detach or delete them first.",
       "onlineIncomplete": "Fleet online count is incomplete",
       "fleet": {
         "allStatuses": "All statuses",

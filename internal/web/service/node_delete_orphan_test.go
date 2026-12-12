@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
@@ -21,8 +22,16 @@ func TestNodeDelete_BlocksWhenInboundsAttached(t *testing.T) {
 	createNodeInbound(t, db, node.Id, "n1-in-443", 443)
 
 	// With an inbound attached, Delete must fail and leave node + inbound intact.
-	if err := svc.Delete(node.Id); err == nil {
+	err := svc.Delete(node.Id)
+	if err == nil {
 		t.Fatal("Delete should fail while an inbound is still attached")
+	}
+	var blocked *NodeInboundsAttachedError
+	if !errors.As(err, &blocked) {
+		t.Fatalf("Delete error = %T (%v), want *NodeInboundsAttachedError", err, err)
+	}
+	if blocked.Attached != 1 {
+		t.Fatalf("attached count = %d, want 1", blocked.Attached)
 	}
 	var nodeCnt, ibCnt int64
 	db.Model(&model.Node{}).Where("id = ?", node.Id).Count(&nodeCnt)

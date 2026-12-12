@@ -1256,6 +1256,7 @@
       "subNode": "サブノード",
       "deleteConfirmTitle": "ノード「{name}」を削除しますか？",
       "deleteConfirmContent": "ノードの監視を停止します。リモートパネル自体には影響しません。",
+      "deleteBlocked": "ノードを削除できません：{{.count}} 件のインバウンドがまだ紐付いています。先に解除するか削除してください。",
       "onlineIncomplete": "全ノードのオンライン数は未集計です",
       "fleet": {
         "allStatuses": "すべての状態",

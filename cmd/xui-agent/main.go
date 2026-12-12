@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"log"
 	"os"
@@ -31,6 +32,10 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := agent.New(cfg).Run(ctx); err != nil {
+		if errors.Is(err, agent.ErrRestartRequired) {
+			log.Print("update installed; exiting for restart")
+			os.Exit(42)
+		}
 		log.Fatalf("agent: %v", err)
 	}
 	log.Print("stopped")

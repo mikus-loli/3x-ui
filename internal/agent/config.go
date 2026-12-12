@@ -28,6 +28,9 @@ type Config struct {
 	CACertFile      string `json:"caCertFile"`
 	CertFile        string `json:"certFile"`
 	KeyFile         string `json:"keyFile"`
+	UpdateRepo      string `json:"updateRepo,omitempty"`
+	UpdateTag       string `json:"updateTag,omitempty"`
+	AutoUpdate      *bool  `json:"autoUpdate,omitempty"`
 }
 
 func LoadConfig(path string) (*Config, error) {
@@ -74,6 +77,12 @@ func (c *Config) normalize() error {
 	if strings.TrimSpace(c.LogLevel) == "" {
 		c.LogLevel = "warning"
 	}
+	if strings.TrimSpace(c.UpdateRepo) == "" {
+		c.UpdateRepo = defaultUpdateRepo
+	}
+	if strings.TrimSpace(c.UpdateTag) == "" {
+		c.UpdateTag = defaultUpdateTag
+	}
 	return nil
 }
 
@@ -85,3 +94,5 @@ func (c *Config) syncURL() string { return c.Server + "/agent-api/sync" }
 func (c *Config) enrollURL() string {
 	return c.Server + "/agent-api/enroll"
 }
+
+func (c *Config) updateEnabled() bool { return c.AutoUpdate == nil || *c.AutoUpdate }

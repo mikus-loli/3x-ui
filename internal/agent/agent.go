@@ -32,6 +32,9 @@ type Agent struct {
 	lastXrayError      string
 	lastLatency        time.Duration
 	interval           time.Duration
+
+	upd             updateDeps
+	lastUpdateCheck time.Time
 }
 
 func New(cfg *Config) *Agent {
@@ -39,6 +42,7 @@ func New(cfg *Config) *Agent {
 		cfg:      cfg,
 		xray:     NewXray(cfg),
 		interval: agentproto.SyncIntervalSecs * time.Second,
+		upd:      defaultUpdateDeps(),
 	}
 }
 
@@ -67,6 +71,15 @@ func (a *Agent) Run(ctx context.Context) error {
 		err := a.syncOnce(ctx)
 		if ctx.Err() != nil {
 			return nil
+		}
+		// A rolling dev build tracks its channel; check on startup and every 6h.
+		if time.Since(a.lastUpdateCheck) >= updateCheckInterval {
+			a.lastUpdateCheck = time.Now()
+			if updated, uerr := a.checkForUpdate(ctx); uerr != nil {
+				a.logf("update check: %v", uerr)
+			} else if updated {
+				return ErrRestartRequired
+			}
 		}
 		if err != nil {
 			a.logf("sync failed: %v", err)

@@ -1220,6 +1220,7 @@ export interface Node {
   activeCount: number;
   address: string;
   agentArch?: string;
+  agentCommit?: string;
   agentEnrollExpiresAt?: number;
   agentEnrolledAt?: number;
   agentOs?: string;
@@ -1353,6 +1354,7 @@ export interface NodeView {
   activeCount: number;
   address: string;
   agentArch?: string;
+  agentCommit?: string;
   agentEnrollExpiresAt?: number;
   agentEnrolledAt?: number;
   agentOs?: string;

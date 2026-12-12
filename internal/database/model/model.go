@@ -920,6 +920,7 @@ type Node struct {
 	AgentRevision        string `json:"agentRevision,omitempty" gorm:"column:agent_revision"`
 	AgentSampleSeq       int64  `json:"-" gorm:"column:agent_sample_seq"`
 	AgentVersion         string `json:"agentVersion,omitempty" gorm:"column:agent_version"`
+	AgentCommit          string `json:"agentCommit,omitempty" gorm:"column:agent_commit"`
 	AgentOs              string `json:"agentOs,omitempty" gorm:"column:agent_os"`
 	AgentArch            string `json:"agentArch,omitempty" gorm:"column:agent_arch"`
 

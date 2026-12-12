@@ -31,6 +31,7 @@ type NodeView struct {
 	OutboundTag          string               `json:"outboundTag" example:"direct"`
 	Guid                 string               `json:"guid" example:"node-guid"`
 	AgentVersion         string               `json:"agentVersion,omitempty" example:"0.1.0"`
+	AgentCommit          string               `json:"agentCommit,omitempty" example:"469c78e"`
 	AgentOs              string               `json:"agentOs,omitempty" example:"linux"`
 	AgentArch            string               `json:"agentArch,omitempty" example:"amd64"`
 	AgentEnrolledAt      int64                `json:"agentEnrolledAt,omitempty" example:"1700000000"`
@@ -92,6 +93,7 @@ func toNodeView(n *model.Node) *NodeView {
 		OutboundTag:          n.OutboundTag,
 		Guid:                 n.Guid,
 		AgentVersion:         n.AgentVersion,
+		AgentCommit:          n.AgentCommit,
 		AgentOs:              n.AgentOs,
 		AgentArch:            n.AgentArch,
 		AgentEnrolledAt:      n.AgentEnrolledAt,

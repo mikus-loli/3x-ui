@@ -15,6 +15,7 @@ type EnrollRequest struct {
 	Token    string `json:"token"`
 	Hostname string `json:"hostname"`
 	Version  string `json:"version"`
+	Commit   string `json:"commit,omitempty"`
 	OS       string `json:"os"`
 	Arch     string `json:"arch"`
 	GUID     string `json:"guid"`
@@ -54,6 +55,7 @@ type SyncRequest struct {
 	NodeId          int     `json:"nodeId"`
 	Guid            string  `json:"guid"`
 	Version         string  `json:"version"`
+	Commit          string  `json:"commit,omitempty"`
 	OS              string  `json:"os"`
 	Arch            string  `json:"arch"`
 	XrayVersion     string  `json:"xrayVersion"`

@@ -617,7 +617,11 @@ export default function NodeList({
         key: 'agentVersion',
         title: t('pages.nodes.agentVersion'),
         onCell: labelled(t('pages.nodes.agentVersion')),
-        render: (_value, row) => <bdi>{row.node.agentVersion || '—'}</bdi>,
+        render: (_value, row) => (
+          <bdi>
+            {[row.node.agentVersion, row.node.agentCommit].filter(Boolean).join(' @ ') || '—'}
+          </bdi>
+        ),
       },
       {
         key: 'heartbeat',
@@ -801,7 +805,13 @@ export default function NodeList({
                 {
                   key: 'agent',
                   label: t('pages.nodes.agentVersion'),
-                  children: <bdi>{historyNode.agentVersion || '—'}</bdi>,
+                  children: (
+                    <bdi>
+                      {[historyNode.agentVersion, historyNode.agentCommit]
+                        .filter(Boolean)
+                        .join(' @ ') || '—'}
+                    </bdi>
+                  ),
                 },
               ]}
             />

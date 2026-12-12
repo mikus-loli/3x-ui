@@ -5203,6 +5203,9 @@
           "agentArch": {
             "type": "string"
           },
+          "agentCommit": {
+            "type": "string"
+          },
           "agentEnrollExpiresAt": {
             "format": "int64",
             "type": "integer"
@@ -5829,6 +5832,10 @@
           },
           "agentArch": {
             "example": "amd64",
+            "type": "string"
+          },
+          "agentCommit": {
+            "example": "469c78e",
             "type": "string"
           },
           "agentEnrollExpiresAt": {
@@ -15951,6 +15958,7 @@
                       "activeCount": 20,
                       "address": "node.example.com",
                       "agentArch": "amd64",
+                      "agentCommit": "469c78e",
                       "agentEnrollExpiresAt": 1700000000,
                       "agentEnrolledAt": 1700000000,
                       "agentOs": "linux",
@@ -16174,6 +16182,7 @@
                     "activeCount": 20,
                     "address": "node.example.com",
                     "agentArch": "amd64",
+                    "agentCommit": "469c78e",
                     "agentEnrollExpiresAt": 1700000000,
                     "agentEnrolledAt": 1700000000,
                     "agentOs": "linux",
@@ -21830,6 +21839,7 @@
                   "activeCount": 20,
                   "address": "node.example.com",
                   "agentArch": "amd64",
+                  "agentCommit": "469c78e",
                   "agentEnrollExpiresAt": 1700000000,
                   "agentEnrolledAt": 1700000000,
                   "agentOs": "linux",

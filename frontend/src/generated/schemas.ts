@@ -5177,6 +5177,9 @@ export const SCHEMAS: Record<string, unknown> = {
       "agentArch": {
         "type": "string"
       },
+      "agentCommit": {
+        "type": "string"
+      },
       "agentEnrollExpiresAt": {
         "format": "int64",
         "type": "integer"
@@ -5803,6 +5806,10 @@ export const SCHEMAS: Record<string, unknown> = {
       },
       "agentArch": {
         "example": "amd64",
+        "type": "string"
+      },
+      "agentCommit": {
+        "example": "469c78e",
         "type": "string"
       },
       "agentEnrollExpiresAt": {

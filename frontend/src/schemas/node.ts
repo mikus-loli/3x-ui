@@ -63,6 +63,7 @@ export const NodeRecordSchema = z
     // "panel" (default) or "agent": agents are push-only and expose no panel API.
     kind: z.enum(['panel', 'agent']).optional(),
     agentVersion: z.string().optional(),
+    agentCommit: z.string().optional(),
     agentOs: z.string().optional(),
     agentArch: z.string().optional(),
     agentEnrolledAt: z.number().optional(),

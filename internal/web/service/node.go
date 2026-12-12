@@ -475,7 +475,23 @@ func (s *NodeService) IssueAgentEnrollToken(id int) (string, int64, error) {
 
 // UpdateAgentMeta updates the fields an agent node exposes for editing; its
 // address and credentials are owned by the enrollment/sync protocol.
-func (s *NodeService) UpdateAgentMeta(id int, name, remark, groupName string, enable *bool) error {
+// normalizeAgentAddress validates the operator-editable address shown for an
+// agent node. It is display metadata: the panel never dials that address.
+func normalizeAgentAddress(raw string) (string, error) {
+	address := strings.TrimSpace(raw)
+	if address == "" {
+		return "", nil
+	}
+	if len(address) > 255 {
+		return "", common.NewError("node address is too long")
+	}
+	if strings.ContainsAny(address, " \t\r\n") {
+		return "", common.NewError("node address is invalid")
+	}
+	return address, nil
+}
+
+func (s *NodeService) UpdateAgentMeta(id int, name, remark, groupName string, enable *bool, address string) error {
 	n, err := s.GetById(id)
 	if err != nil {
 		return err
@@ -491,10 +507,15 @@ func (s *NodeService) UpdateAgentMeta(id int, name, remark, groupName string, en
 	if err != nil {
 		return err
 	}
+	address, err = normalizeAgentAddress(address)
+	if err != nil {
+		return err
+	}
 	updates := map[string]any{
 		"name":       name,
 		"remark":     remark,
 		"group_name": group,
+		"address":    address,
 	}
 	if enable != nil {
 		updates["enable"] = *enable

@@ -2485,9 +2485,9 @@ export const sections: readonly Section[] = [
         method: 'POST',
         path: '/panel/api/nodes/agent/update/:id',
         summary:
-          'Update the name, remark, group or enable flag of an agent node. Panel connection fields are not used by agents.',
+          'Update the name, remark, group, address or enable flag of an agent node. Panel connection fields are not used by agents.',
         params: [{ name: 'id', in: 'path', type: 'number', desc: 'Node ID.' }],
-        body: '{\n  "name": "edge-1",\n  "remark": "Tokyo edge",\n  "groupName": "edge",\n  "enable": true\n}',
+        body: '{\n  "name": "edge-1",\n  "remark": "Tokyo edge",\n  "groupName": "edge",\n  "address": "203.0.113.7",\n  "enable": true\n}',
       },
       {
         method: 'GET',

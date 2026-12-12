@@ -1327,7 +1327,9 @@
         "tokenOnce": "權杖一次性使用且會過期。若 Agent 未及時註冊，可在節點列重新簽發。",
         "copied": "已複製"
       },
-      "uptime": "運行時間"
+      "uptime": "運行時間",
+      "address": "地址",
+      "addressTooLong": "位址過長"
     },
     "settings": {
       "defaultTag": "預設",

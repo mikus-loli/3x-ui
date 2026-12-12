@@ -1327,7 +1327,9 @@
         "tokenOnce": "Bu belirteç tek kullanımlıktır ve süresi dolabilir. Agent zamanında kaydolmazsa düğüm satırından yeniden belirteç verin.",
         "copied": "Kopyalandı"
       },
-      "uptime": "Çalışma Süresi"
+      "uptime": "Çalışma Süresi",
+      "address": "Adres",
+      "addressTooLong": "Adres çok uzun"
     },
     "settings": {
       "defaultTag": "Varsayılan",

@@ -95,13 +95,14 @@ func (a *NodeController) updateAgent(c *gin.Context) {
 		Name      string `json:"name" form:"name"`
 		Remark    string `json:"remark" form:"remark"`
 		GroupName string `json:"groupName" form:"groupName"`
+		Address   string `json:"address" form:"address"`
 		Enable    *bool  `json:"enable" form:"enable"`
 	}{}
 	if err := c.ShouldBind(&body); err != nil {
 		jsonMsg(c, I18nWeb(c, "pages.nodes.toasts.update"), err)
 		return
 	}
-	if err := a.nodeService.UpdateAgentMeta(id, body.Name, body.Remark, body.GroupName, body.Enable); err != nil {
+	if err := a.nodeService.UpdateAgentMeta(id, body.Name, body.Remark, body.GroupName, body.Enable, body.Address); err != nil {
 		jsonMsg(c, I18nWeb(c, "pages.nodes.toasts.update"), err)
 		return
 	}

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -39,6 +40,16 @@ type AgentService struct {
 	xrayService    XrayService
 }
 
+// usableNodeAddress drops the source address when Docker/NAT rewrote it to a
+// private interface: it describes the gateway, not the machine.
+func usableNodeAddress(raw string) string {
+	ip := net.ParseIP(strings.TrimSpace(raw))
+	if ip == nil || ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsUnspecified() {
+		return ""
+	}
+	return ip.String()
+}
+
 func (s *AgentService) Enroll(req *AgentEnrollRequest, remoteIP string) (*AgentEnrollResponse, error) {
 	token := strings.TrimSpace(req.Token)
 	if token == "" {
@@ -68,7 +79,7 @@ func (s *AgentService) Enroll(req *AgentEnrollRequest, remoteIP string) (*AgentE
 	} else if guid == "" || guidInUse(db, guid, n.Id) {
 		guid = uuid.NewString()
 	}
-	address := strings.TrimSpace(remoteIP)
+	address := usableNodeAddress(remoteIP)
 	if address == "" {
 		address = strings.TrimSpace(req.Hostname)
 	}

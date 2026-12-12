@@ -1327,7 +1327,9 @@
         "tokenOnce": "Mã này dùng một lần và sẽ hết hạn. Nếu agent chưa đăng ký kịp, hãy cấp lại mã từ hàng của nút.",
         "copied": "Đã sao chép"
       },
-      "uptime": "Thời gian hoạt động"
+      "uptime": "Thời gian hoạt động",
+      "address": "Địa chỉ",
+      "addressTooLong": "Địa chỉ quá dài"
     },
     "settings": {
       "defaultTag": "Mặc định",

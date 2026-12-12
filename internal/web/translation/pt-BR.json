@@ -1327,7 +1327,9 @@
         "tokenOnce": "Este token é de uso único e expira. Se o agente não se registrar a tempo, reemita um token na linha do nó.",
         "copied": "Copiado"
       },
-      "uptime": "Tempo ativo"
+      "uptime": "Tempo ativo",
+      "address": "Endereço",
+      "addressTooLong": "O endereço é muito longo"
     },
     "settings": {
       "defaultTag": "Padrão",

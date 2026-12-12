@@ -1454,7 +1454,9 @@
         "tokenOnce": "Token je jednorazový a vyprší. Ak sa agent nestihol zaregistrovať, znovu ho vydajte v riadku uzla.",
         "copied": "Skopírované"
       },
-      "uptime": "Čas prevádzky"
+      "uptime": "Čas prevádzky",
+      "address": "Adresa",
+      "addressTooLong": "Adresa je príliš dlhá"
     },
     "settings": {
       "defaultTag": "Predvolené",

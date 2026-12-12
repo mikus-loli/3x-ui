@@ -16536,7 +16536,7 @@
         "tags": [
           "Nodes"
         ],
-        "summary": "Update the name, remark, group or enable flag of an agent node. Panel connection fields are not used by agents.",
+        "summary": "Update the name, remark, group, address or enable flag of an agent node. Panel connection fields are not used by agents.",
         "operationId": "post_panel_api_nodes_agent_update_id",
         "parameters": [
           {
@@ -16560,6 +16560,7 @@
                 "name": "edge-1",
                 "remark": "Tokyo edge",
                 "groupName": "edge",
+                "address": "203.0.113.7",
                 "enable": true
               }
             }

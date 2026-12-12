@@ -1327,7 +1327,9 @@
         "tokenOnce": "Token ini sekali pakai dan kedaluwarsa. Jika agent belum mendaftar tepat waktu, terbitkan ulang token dari baris node.",
         "copied": "Disalin"
       },
-      "uptime": "Uptime"
+      "uptime": "Uptime",
+      "address": "Alamat",
+      "addressTooLong": "Alamat terlalu panjang"
     },
     "settings": {
       "defaultTag": "Bawaan",

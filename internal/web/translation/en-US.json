@@ -1454,7 +1454,9 @@
         "tokenOnce": "This token is single-use and expires. If the agent has not enrolled in time, reissue a token from the node row.",
         "copied": "Copied"
       },
-      "uptime": "Uptime"
+      "uptime": "Uptime",
+      "address": "Address",
+      "addressTooLong": "Address is too long"
     },
     "settings": {
       "defaultTag": "Default",

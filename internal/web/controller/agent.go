@@ -1,7 +1,9 @@
 package controller
 
 import (
+	"bytes"
 	"errors"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -54,17 +56,23 @@ func (a *AgentController) sync(c *gin.Context) {
 		return
 	}
 	nodeID, err := strconv.Atoi(strings.TrimSpace(c.GetHeader("X-Agent-Node")))
+	var body io.Reader = c.Request.Body
 	if err != nil || nodeID <= 0 {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "agent authentication failed"})
-		return
+		// Agents older than the header still authenticate from the body's
+		// leading nodeId; only a bounded prefix is read before that check.
+		nodeID, body = sniffAgentNodeID(c.Request.Body)
+		if nodeID <= 0 {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "agent authentication failed"})
+			return
+		}
 	}
-	// Authenticate before decoding the body: an anonymous caller must not be
-	// able to make the panel allocate an 8 MiB sample.
+	// Authenticate before decoding the rest of the body: an anonymous caller
+	// must not be able to make the panel allocate an 8 MiB sample.
 	if err := a.agentService.Authenticate(nodeID, secret); err != nil {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "agent authentication failed"})
 		return
 	}
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, agentBodyLimit)
+	c.Request.Body = http.MaxBytesReader(c.Writer, io.NopCloser(body), agentBodyLimit)
 	var req service.AgentSyncRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
@@ -85,6 +93,34 @@ func (a *AgentController) sync(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, resp)
+}
+
+const agentNodeIDPeekLimit = 4 << 10
+
+// sniffAgentNodeID reads at most one small prefix to find the nodeId, and
+// returns a reader that still replays the prefix for the JSON decoder.
+func sniffAgentNodeID(r io.Reader) (int, io.Reader) {
+	prefix := make([]byte, agentNodeIDPeekLimit)
+	n, _ := io.ReadFull(r, prefix)
+	prefix = prefix[:n]
+	rest := io.MultiReader(bytes.NewReader(prefix), r)
+	i := bytes.Index(prefix, []byte(`"nodeId"`))
+	if i < 0 {
+		return 0, rest
+	}
+	digits := bytes.TrimLeft(prefix[i+len(`"nodeId"`):], " \t\r\n:")
+	end := 0
+	for end < len(digits) && digits[end] >= '0' && digits[end] <= '9' {
+		end++
+	}
+	if end == 0 {
+		return 0, rest
+	}
+	id, err := strconv.Atoi(string(digits[:end]))
+	if err != nil || id <= 0 {
+		return 0, rest
+	}
+	return id, rest
 }
 
 func bearerSecret(header string) string {

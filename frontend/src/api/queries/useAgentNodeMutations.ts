@@ -41,6 +41,7 @@ export function useAgentNodeMutations() {
         name: values.name.trim(),
         remark: values.remark?.trim() || '',
         groupName: values.groupName?.trim() || '',
+        address: values.address?.trim() || '',
       }),
     onSuccess: (msg) => {
       if (msg?.success) invalidate();

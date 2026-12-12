@@ -1327,7 +1327,9 @@
         "tokenOnce": "このトークンは一回限りで有効期限があります。Agent が期限内に登録しない場合はノード行から再発行してください。",
         "copied": "コピーしました"
       },
-      "uptime": "稼働時間"
+      "uptime": "稼働時間",
+      "address": "アドレス",
+      "addressTooLong": "アドレスが長すぎます"
     },
     "settings": {
       "defaultTag": "デフォルト",

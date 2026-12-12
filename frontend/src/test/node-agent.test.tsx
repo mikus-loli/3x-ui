@@ -122,4 +122,26 @@ describe('AgentNodeModal', () => {
     expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ token: 'enroll-abc' }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
+
+  it('submits an edited address for an existing agent', async () => {
+    const update = vi.fn().mockResolvedValue(new Msg(true, '', null));
+    renderWithProviders(
+      <AgentNodeModal
+        open
+        node={agent}
+        create={vi.fn()}
+        update={update}
+        onCreated={noop}
+        onOpenChange={noop}
+      />,
+    );
+
+    fireEvent.change(screen.getByRole('textbox', { name: /Address/ }), {
+      target: { value: '203.0.113.7' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(update).toHaveBeenCalled());
+    expect(update.mock.calls[0][1]).toMatchObject({ address: '203.0.113.7' });
+  });
 });

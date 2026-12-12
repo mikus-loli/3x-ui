@@ -1327,7 +1327,9 @@
         "tokenOnce": "Este token es de un solo uso y caduca. Si el agente no se registró a tiempo, reemite un token desde la fila del nodo.",
         "copied": "Copiado"
       },
-      "uptime": "Tiempo activo"
+      "uptime": "Tiempo activo",
+      "address": "Dirección",
+      "addressTooLong": "La dirección es demasiado larga"
     },
     "settings": {
       "defaultTag": "Predeterminado",

@@ -100,6 +100,25 @@ func TestAgentEnrollIssuesOneTimeCredential(t *testing.T) {
 	}
 }
 
+// Behind Docker's NAT the enrolled source is the bridge gateway; storing it
+// would show 172.18.0.1 as the node address forever.
+func TestAgentEnrollIgnoresPrivateGatewayAddress(t *testing.T) {
+	initAgentTestDB(t)
+	node, token, _ := createAgentNodeWithInbound(t)
+	if _, err := (&AgentService{}).Enroll(&AgentEnrollRequest{
+		Token: token, Hostname: "edge-host", GUID: "guid-nat",
+	}, "172.18.0.1"); err != nil {
+		t.Fatalf("enroll: %v", err)
+	}
+	stored, err := (&NodeService{}).GetById(node.Id)
+	if err != nil {
+		t.Fatalf("load node: %v", err)
+	}
+	if stored.Address != "edge-host" {
+		t.Fatalf("address = %q, want the agent hostname", stored.Address)
+	}
+}
+
 func TestAgentSyncRendersOnlyItsOwnInbounds(t *testing.T) {
 	initAgentTestDB(t)
 	node, token, _ := createAgentNodeWithInbound(t)
@@ -485,13 +504,38 @@ func TestAgentSyncDisabledAppliesNoSample(t *testing.T) {
 	}
 }
 
+func TestUpdateAgentMetaSavesEditableAddress(t *testing.T) {
+	initAgentTestDB(t)
+	node, _, _ := createAgentNodeWithInbound(t)
+	if err := (&NodeService{}).UpdateAgentMeta(node.Id, "edge-1", "", "", nil, "107.151.233.95"); err != nil {
+		t.Fatalf("update meta: %v", err)
+	}
+	stored, err := (&NodeService{}).GetById(node.Id)
+	if err != nil {
+		t.Fatalf("load node: %v", err)
+	}
+	if stored.Address != "107.151.233.95" {
+		t.Fatalf("address = %q, want the edited address", stored.Address)
+	}
+	if err := (&NodeService{}).UpdateAgentMeta(node.Id, "edge-1", "", "", nil, "  "); err != nil {
+		t.Fatalf("clear address: %v", err)
+	}
+	stored, err = (&NodeService{}).GetById(node.Id)
+	if err != nil {
+		t.Fatalf("load node: %v", err)
+	}
+	if stored.Address != "" {
+		t.Fatalf("address = %q, want cleared", stored.Address)
+	}
+}
+
 func TestUpdateAgentMetaWithoutEnableKeepsNodeDisabled(t *testing.T) {
 	initAgentTestDB(t)
 	node, _, _ := createAgentNodeWithInbound(t)
 	if err := (&NodeService{}).SetEnable(node.Id, false); err != nil {
 		t.Fatalf("disable node: %v", err)
 	}
-	if err := (&NodeService{}).UpdateAgentMeta(node.Id, "renamed-edge", "note", "", nil); err != nil {
+	if err := (&NodeService{}).UpdateAgentMeta(node.Id, "renamed-edge", "note", "", nil, ""); err != nil {
 		t.Fatalf("update meta: %v", err)
 	}
 	var n model.Node
@@ -506,7 +550,7 @@ func TestUpdateAgentMetaWithoutEnableKeepsNodeDisabled(t *testing.T) {
 	}
 
 	enable := true
-	if err := (&NodeService{}).UpdateAgentMeta(node.Id, "renamed-edge", "note", "", &enable); err != nil {
+	if err := (&NodeService{}).UpdateAgentMeta(node.Id, "renamed-edge", "note", "", &enable, ""); err != nil {
 		t.Fatalf("update meta with enable: %v", err)
 	}
 	if err := database.GetDB().First(&n, node.Id).Error; err != nil {

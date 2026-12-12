@@ -43,6 +43,7 @@ function AgentNodeSession({
       name: node?.name || '',
       remark: node?.remark || '',
       groupName: node?.groupName || '',
+      address: node?.address || '',
     },
   });
   const [submitting, setSubmitting] = useState(false);
@@ -108,6 +109,17 @@ function AgentNodeSession({
               />
             </FormField>
           </Col>
+          {node && (
+            <Col xs={24} sm={12}>
+              <FormField
+                label={t('pages.nodes.address')}
+                name="address"
+                rules={{ validate: rhfZodValidate(AgentNodeFormSchema.shape.address) }}
+              >
+                <Input allowClear />
+              </FormField>
+            </Col>
+          )}
           <Col span={24}>
             <FormField label={t('pages.nodes.remark')} name="remark">
               <Input.TextArea rows={2} placeholder={t('pages.nodes.remarkPlaceholder')} />

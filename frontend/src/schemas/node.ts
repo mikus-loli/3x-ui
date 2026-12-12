@@ -96,6 +96,7 @@ export const AgentNodeFormSchema = z.object({
   name: z.string().trim().min(1, 'pages.nodes.toasts.fillRequired'),
   remark: z.string().optional().default(''),
   groupName: z.string().trim().max(64, 'pages.nodes.groups.tooLong').optional().default(''),
+  address: z.string().trim().max(255, 'pages.nodes.addressTooLong').optional().default(''),
 });
 
 export type NodeRecord = z.infer<typeof NodeRecordSchema>;

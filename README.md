@@ -1,3 +1,12 @@
+> [!NOTE]
+> **本仓库已归档（只读历史）。** 3x-ui 已拆分为三个独立仓库，日常开发请前往：
+>
+> - **面板主体** — [mikus-loli/xui-panel](https://github.com/mikus-loli/xui-panel)（`custom/spike` 分支）
+> - **节点 Agent** — [mikus-loli/xui-agent](https://github.com/mikus-loli/xui-agent)（`main` 分支）
+> - **文档站点** — [mikus-loli/3x-ui-docs](https://github.com/mikus-loli/3x-ui-docs)（`main` 分支）
+>
+> 上游 [MHSanaei/3x-ui](https://github.com/MHSanaei/3x-ui) 的版权、文档与 GPL-3.0 许可证保持不变。
+
 [English](/README.md) | [فارسی](/README.fa_IR.md) | [العربية](/README.ar_EG.md) | [中文](/README.zh_CN.md) | [Español](/README.es_ES.md) | [Русский](/README.ru_RU.md) | [Türkçe](/README.tr_TR.md)
 
 <p align="center">
